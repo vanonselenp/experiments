@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Mobile viewport correctness: no user zoom, cover the notch, fixed scale. -->
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#111111">
+  <title>Game Title</title>
+  <style>
+    /* Kill scrolling, zooming, tap-highlight, and text selection.
+       Every game inherits this so the play surface never moves. */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
+      color: #eee;
+      font-family: system-ui, -apple-system, sans-serif;
+      /* Disable browser handling of all panning/zooming gestures. */
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+    /* Use dvh so the canvas fills the *visible* viewport even when
+       mobile browser chrome shows/hides. Fall back to vh. */
+    #stage {
+      position: fixed;
+      inset: 0;
+      height: 100vh;
+      height: 100dvh;
+      display: block;
+    }
+    #hud {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(8px, env(safe-area-inset-left));
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="hud">0</div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ---- Canvas + devicePixelRatio setup -------------------------------
+    // Backing store is sized in device pixels; the context is scaled so all
+    // game code can draw in CSS pixels. Re-run on resize/orientation change.
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 3); // cap DPR for perf
+      W = canvas.clientWidth;
+      H = canvas.clientHeight;
+      canvas.width  = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); // 1 unit = 1 CSS pixel
+    }
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
+    resize();
+
+    // ---- Touch (and mouse) input ---------------------------------------
+    // Touch is the primary input; every handler calls preventDefault so the
+    // page never scrolls, zooms, or fires synthetic mouse events.
+    // pointer = current active pointer position in CSS pixels, or null.
+    let pointer = null;
+
+    function pos(e) {
+      const t = e.touches ? e.touches[0] : e;
+      const r = canvas.getBoundingClientRect();
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    }
+    function onDown(e) { e.preventDefault(); pointer = pos(e); }
+    function onMove(e) { e.preventDefault(); if (pointer) pointer = pos(e); }
+    function onUp(e)   { e.preventDefault(); pointer = null; }
+
+    canvas.addEventListener('touchstart', onDown, { passive: false });
+    canvas.addEventListener('touchmove',  onMove, { passive: false });
+    canvas.addEventListener('touchend',   onUp,   { passive: false });
+    canvas.addEventListener('touchcancel', onUp,  { passive: false });
+    // Mouse support is a bonus for desktop playtesting, never required.
+    canvas.addEventListener('mousedown', onDown);
+    canvas.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+
+    // ---- Game state ----------------------------------------------------
+    const hud = document.getElementById('hud');
+    let score = 0;
+
+    // ---- requestAnimationFrame loop ------------------------------------
+    // dt is seconds since last frame, clamped so a backgrounded tab does not
+    // produce a huge jump. Do movement in update(), drawing in render().
+    let last = performance.now();
+
+    function update(dt) {
+      // TODO: game logic. `pointer` holds {x, y} in CSS pixels or is null.
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, W, H);
+      // TODO: draw the frame.
+      if (pointer) {
+        ctx.beginPath();
+        ctx.arc(pointer.x, pointer.y, 24, 0, Math.PI * 2);
+        ctx.fillStyle = '#4fd1c5';
+        ctx.fill();
+      }
+      hud.textContent = String(score);
+    }
+
+    function frame(now) {
+      const dt = Math.min((now - last) / 1000, 1 / 30);
+      last = now;
+      update(dt);
+      render();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
