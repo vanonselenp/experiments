@@ -1,0 +1,5 @@
+[
+  {"name":"knot","title":"Knot","category":"Three.js","description":"Turn a faceted knot in light and shadow.","preview":"preview.jpg"},
+  {"name":"ripple","title":"Ripple","category":"Simulation","description":"Send waves through a field of dots.","preview":"preview.jpg"},
+  {"name":"tally","title":"Tally","category":"PWA","description":"Count with a tap, even offline.","preview":"preview.jpg"}
+]

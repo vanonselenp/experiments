@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff724d">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./192.png">
+<title>Tally · Experiments</title>
+<style>
+  body{margin:0;background:#ff724d;color:#281714;font:16px system-ui;display:grid;
+       height:100dvh;text-align:center;grid-template-rows:auto 1fr auto}
+  a{padding:calc(20px + env(safe-area-inset-top)) 0 20px;color:inherit}
+  button{font:inherit;touch-action:manipulation;color:inherit;background:none;border:0;cursor:pointer}
+  strong{display:block;font:bold min(35vw,32vh) system-ui;letter-spacing:-.07em;overflow-wrap:anywhere}
+  #undo{border:2px solid;border-radius:50px;margin:16px auto calc(32px + env(safe-area-inset-bottom));padding:14px 40px}
+  #undo:disabled{opacity:.55}
+  #add:active{transform:scale(.97)}
+</style>
+<a href="../">← Experiments</a>
+<button id="add"><strong aria-live="polite"></strong>Tap to add one</button>
+<button id="undo">Undo</button>
+<script>
+  const key = 'count:'+new URL('./',location.href).pathname;
+  const undo = document.querySelector('#undo');
+  let count = Number(localStorage.getItem(key));
+  function change(delta){
+    count = Math.max(0,count+delta);
+    document.querySelector('strong').textContent = count;
+    undo.disabled = !count;
+    localStorage.setItem(key,count);
+  }
+  document.querySelector('#add').onclick = () => change(1);
+  undo.onclick = () => change(-1);
+  change(0);
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+</script>
+</html>

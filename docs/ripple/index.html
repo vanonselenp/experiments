@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ripple · Experiments</title>
+<style>
+  body{margin:0;background:#073d38;color:#d8ffe3;font:16px system-ui}
+  canvas{display:block;touch-action:none}
+  a,p{position:fixed;left:50%;transform:translateX(-50%);background:#073d38;
+      color:inherit;border-radius:40px;padding:12px 20px;white-space:nowrap}
+  a{top:calc(8px + env(safe-area-inset-top))}
+  p{bottom:env(safe-area-inset-bottom);pointer-events:none}
+</style>
+<a href="../">← Experiments</a>
+<p>Tap or drag to make waves</p>
+<canvas></canvas>
+<script>
+  const canvas = document.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  function resize(){
+    const dpr = Math.min(devicePixelRatio,2);
+    canvas.width = innerWidth*dpr;
+    canvas.height = innerHeight*dpr;
+    canvas.style.width = innerWidth+'px';
+    canvas.style.height = innerHeight+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  resize();
+  addEventListener('resize',resize);
+  let waves = [], frame;
+  function drop(x,y){
+    waves.push({x,y,start:performance.now()});
+    if(waves.length>12) waves.shift();
+    if(!frame) frame = requestAnimationFrame(draw);
+  }
+  canvas.onpointerdown = e => {
+    canvas.setPointerCapture(e.pointerId);
+    drop(e.clientX,e.clientY);
+  };
+  canvas.onpointermove = e => {
+    if(e.buttons && performance.now()-(waves.at(-1)?.start ?? 0) > 60) drop(e.clientX,e.clientY);
+  };
+  function draw(now){
+    waves = waves.filter(w => now-w.start<3400);
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    ctx.fillStyle = '#91ffbe';
+    ctx.beginPath();
+    for(let y=0;y<innerHeight+20;y+=13){
+      for(let x=0;x<innerWidth;x+=13){
+        let height = 0;
+        for(const w of waves){
+          const t = (now-w.start)/1000;
+          const d = Math.sqrt((x-w.x)**2+(y-w.y)**2)-210*t;
+          height += Math.cos(d*.079)*Math.exp(-d*d/24000)*(1-t/3.4);
+        }
+        const r = Math.max(.4,2+height*2);
+        ctx.moveTo(x+r,y-height*15);
+        ctx.arc(x,y-height*15,r,0,2*Math.PI);
+      }
+    }
+    ctx.fill();
+    frame = waves.length ? requestAnimationFrame(draw) : null;
+  }
+  function start(){drop(innerWidth*.4,innerHeight*.45)}
+  addEventListener('resize',start);
+  start();
+</script>
+</html>
