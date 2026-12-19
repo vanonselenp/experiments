@@ -22,6 +22,20 @@ Add `preview.svg` (or another image) and copy an entry in
 assets. Bump the worker cache version when changing PWA files and update the
 precache list for new assets. Close old tabs before checking a worker update.
 
+## Desktop builds
+
+Run `./build-versus.sh` with Node and npm installed. Pass the path to the
+versus checkout as an argument if it isn't at `~/workspace/versus`.
+It builds `codex` (The Hollow Hour, Vite with relative URLs) and `game`
+(The Diviner, esbuild) in temporary directories using their lockfiles.
+Commit the generated files in `docs/` after testing. Changes in the separate
+checkout require a fresh build. Refresh preview.jpg when visuals change.
+
+Both games require a keyboard, mouse and WebGL 2. Press Q in The Hollow Hour
+or Space in The Diviner to see possible futures. The original ferry mission
+is available at `the-hollow-hour/?ferry`. Set `device` on catalogue cards
+to `Desktop only`, `Mobile only` or `Mobile + desktop`.
+
 ## Publish
 
 Review the diff, commit and push `main`. GitHub Pages serves `/docs` directly

@@ -1,5 +1,7 @@
 [
-  {"name":"knot","title":"Knot","category":"Three.js","description":"Turn a faceted knot in light and shadow.","preview":"preview.jpg"},
-  {"name":"ripple","title":"Ripple","category":"Simulation","description":"Send waves through a field of dots.","preview":"preview.jpg"},
-  {"name":"tally","title":"Tally","category":"PWA","description":"Count with a tap, even offline.","preview":"preview.jpg"}
+  {"name":"the-hollow-hour","title":"The Hollow Hour","category":"Games","device":"Desktop only","description":"Rewind time, steal the ledger and catch the last ferry out of Blackfriars.","preview":"preview.jpg"},
+  {"name":"the-diviner","title":"The Diviner","category":"Games","device":"Desktop only","description":"See how each choice plays out, then weave one possible future into reality.","preview":"preview.jpg"},
+  {"name":"knot","title":"Knot","category":"Three.js","device":"Mobile + desktop","description":"Turn a faceted knot in light and shadow.","preview":"preview.jpg"},
+  {"name":"ripple","title":"Ripple","category":"Simulation","device":"Mobile + desktop","description":"Send waves through a field of dots.","preview":"preview.jpg"},
+  {"name":"tally","title":"Tally","category":"PWA","device":"Mobile + desktop","description":"Count with a tap, even offline.","preview":"preview.jpg"}
 ]

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Diviner — Futures Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root { --gold: #ffd27a; --violet: #b46cff; --red: #ff4d73; --cyan: #7fe3ff; --ink: #0b0914; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05050a; color: #e8e0f0; font-family: 'EB Garamond', Georgia, serif; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s;
+    background: radial-gradient(ellipse at center, rgba(40,10,80,0) 45%, rgba(60,20,120,.45) 80%, rgba(20,0,50,.85) 100%); }
+  #vignette.on { opacity: 1; }
+  #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,0,40,0) 50%, rgba(255,0,40,.5) 100%); }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .mk, .bub, .dmg { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
+  .mk { font-size: 14px; padding: 2px 8px; border-radius: 4px; background: rgba(10,6,22,.72); border: 1px solid rgba(180,108,255,.5); text-shadow: 0 0 6px #000; }
+  .mk b { color: #fff; margin-left: 4px; }
+  .mk-bad { color: #ff8aa2; border-color: rgba(255,77,115,.7); }
+  .mk-good { color: #a8ffcf; border-color: rgba(120,255,190,.6); }
+  .mk-warn { color: #ffd27a; border-color: rgba(255,210,122,.6); }
+  .mk-neutral { color: #cfe6ff; }
+  .mk-danger { color: #ff5c80; background: transparent; border: none; font-weight: 600; font-size: 13px; }
+  .bub { font-size: 15px; max-width: 320px; white-space: normal; width: max-content; padding: 4px 10px; border-radius: 10px; background: rgba(14,10,24,.85); border: 1px solid rgba(255,255,255,.18); color: #f3ead8; }
+  .bub i { color: #9a8fb8; font-style: normal; font-size: 12px; display: block; letter-spacing: .05em; text-transform: uppercase; }
+  .bub.enemy { border-color: rgba(255,77,115,.6); }
+  .bub.ally { border-color: rgba(127,227,255,.6); }
+  .dmg { font-family: Cinzel, serif; font-weight: 700; font-size: 20px; color: #fff; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+  .dmg.ex { color: var(--gold); font-size: 26px; }
+  .dmg.hurt { color: var(--red); }
+  /* HUD */
+  #hud { position: fixed; left: 18px; top: 16px; display: flex; gap: 14px; align-items: center; pointer-events: none; }
+  #portrait { width: 72px; height: 72px; transform: rotate(45deg); border: 2px solid var(--gold); box-shadow: 0 0 16px rgba(255,210,122,.45), inset 0 0 0 3px #1a1020; overflow: hidden; display: grid; place-items: center; margin: 8px; }
+  #portrait svg { transform: rotate(-45deg) scale(1.45); }
+  .bar { width: 280px; height: 17px; border: 1px solid #c9a050; box-shadow: 0 0 6px rgba(0,0,0,.8); background: rgba(0,0,0,.55); position: relative; margin: 4px 0; clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%); }
+  .bar > div { position: absolute; inset: 0; transform-origin: left; }
+  .bar span { position: absolute; right: 16px; top: -1px; font-size: 13px; text-shadow: 0 0 4px #000; }
+  #hp > div { background: linear-gradient(#e0344f, #8c1328); }
+  #focus > div { background: linear-gradient(#a46cff, #4a20a0); }
+  #focus.low > div { background: linear-gradient(#6a5090, #2a1850); }
+  #lures { font-size: 14px; color: var(--cyan); margin-top: 2px; }
+  #minimap { position: fixed; right: 26px; top: 16px; width: 180px; height: 180px; border-radius: 50%; border: 3px solid #b89048; box-shadow: 0 0 0 2px #1a1020, 0 0 18px rgba(0,0,0,.8), inset 0 0 24px rgba(0,0,0,.9); overflow: hidden; background: #0c0a16; pointer-events: none; }
+  #minimap .n { position: absolute; top: -2px; left: 50%; transform: translateX(-50%); font-family: Cinzel, serif; font-size: 15px; color: #f0d090; text-shadow: 0 0 4px #000; }
+  #obj { position: fixed; right: 20px; top: 206px; width: 300px; text-align: right; pointer-events: none; text-shadow: 0 0 6px #000; }
+  #obj h2 { margin: 0; font-family: Cinzel, serif; font-size: 18px; color: var(--gold); font-weight: 500; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+  #obj .qi { display: inline-grid; place-items: center; width: 20px; height: 20px; transform: rotate(45deg); border: 1.5px solid var(--gold); font-size: 13px; }
+  #obj .qi, #obj .qt { } #obj h2 .qi { color: var(--gold); } #obj h2 .qi::first-letter { }
+  #obj p { margin: 4px 0; font-size: 15px; color: #d8cfe8; }
+  #obj ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
+  #obj li.good { color: #a8ffcf; } #obj li.bad { color: #ff8aa2; } #obj li.open { color: #cfc4e6; }
+  #futures { position: fixed; right: 20px; top: 206px; width: 360px; max-height: calc(100vh - 320px); overflow-y: auto; padding: 14px 16px; background: linear-gradient(rgba(18,10,36,.92), rgba(10,6,22,.92)); border: 1px solid rgba(255,210,122,.45); box-shadow: 0 0 30px rgba(140,80,255,.25); pointer-events: none; opacity: 0; transform: translateX(20px); transition: opacity .2s, transform .2s; }
+  #futures.on { opacity: 1; transform: none; }
+  #futures h3 { margin: 0; text-align: center; font-family: Cinzel, serif; color: var(--gold); font-size: 20px; font-weight: 500; }
+  #futures .sub { text-align: center; font-size: 12px; letter-spacing: .2em; color: #b9a8d8; margin-bottom: 8px; }
+  #futures .plan { font-size: 15px; color: #fff; margin: 6px 0 10px; padding: 6px 8px; background: rgba(255,210,122,.08); border-left: 3px solid var(--gold); }
+  #futures .plan small { display: block; color: #a99cc4; font-size: 12px; }
+  #futures .row { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 5px 0; }
+  #futures .row .t { flex: 1; }
+  #futures .row .p { width: 44px; text-align: right; font-family: Cinzel, serif; font-size: 14px; }
+  #futures .row .b { width: 60px; height: 5px; background: rgba(255,255,255,.1); }
+  #futures .row .b > div { height: 100%; }
+  #futures .bad { color: #ff8aa2; } #futures .bad .b > div { background: var(--red); }
+  #futures .good { color: #a8ffcf; } #futures .good .b > div { background: #5fe0a0; }
+  #futures .warn { color: #ffd27a; } #futures .warn .b > div { background: var(--gold); }
+  #futures .neutral { color: #cfe6ff; } #futures .neutral .b > div { background: var(--cyan); }
+  #futures .row small { color: #8f84aa; font-size: 12px; }
+  #futures .row.far { opacity: .62; font-style: italic; }
+  #futures .farhdr { margin: 10px 0 2px; font-size: 11.5px; letter-spacing: .18em; text-transform: uppercase; color: #8f84aa; border-top: 1px dashed rgba(255,255,255,.15); padding-top: 6px; }
+  .mk-far { opacity: .55; font-style: italic; }
+
+  #futures.on .cards { pointer-events: auto; }
+  #futures .why { display: none; margin: 4px 0 8px; padding: 7px 9px; font-size: 14.5px; color: #ffd0da; background: rgba(255,60,100,.12); border-left: 3px solid var(--red); }
+  #futures .card { cursor: pointer; padding: 6px 8px 7px; margin: 5px 0; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); transition: background .12s, border-color .12s; }
+  #futures .card:hover { background: rgba(255,255,255,.07); }
+  #futures .card.sel { border-color: var(--gold); background: rgba(255,210,122,.1); box-shadow: 0 0 12px rgba(255,210,122,.2); }
+  #futures .card .hd { display: flex; align-items: flex-start; gap: 8px; }
+  #futures .card .num { font-family: Cinzel, serif; color: var(--gold); width: 18px; text-align: center; font-size: 15px; }
+  #futures .card .lb { flex: 1; font-size: 15.5px; color: #fff; line-height: 1.15; }
+  #futures .card .lb small { display: block; font-size: 12px; color: #a99cc4; }
+  #futures .card .v { font-size: 14px; width: 16px; text-align: center; }
+  #futures .card .v.good { color: #6ff0b0; } #futures .card .v.bad { color: #ff6d8e; } #futures .card .v.same { color: #8f84aa; }
+  #futures .card .ln { font-size: 13.5px; margin: 2px 0 0 26px; }
+  #futures .card .ln b { font-family: Cinzel, serif; font-weight: 500; font-size: 12.5px; margin-left: 4px; }
+  #futures .card .ln.better { color: #a8ffcf; } #futures .card .ln.worse { color: #ff9ab0; } #futures .card .ln.dim { color: #8f84aa; font-style: italic; }
+  #futures .detail { margin-top: 8px; }
+  #futures .detail .dt { font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: #b9a8d8; border-top: 1px solid rgba(255,255,255,.12); padding-top: 7px; margin-bottom: 2px; }
+  .wm { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; text-align: center; }
+  .wm.glyph { width: 24px; height: 24px; line-height: 22px; border-radius: 50%; font-size: 14px; color: #bff3ff; border: 1px solid rgba(127,227,255,.55); background: rgba(10,20,40,.6); box-shadow: 0 0 10px rgba(127,227,255,.35); }
+  .wm.omen { font-family: Cinzel, serif; font-size: 22px; font-weight: 700; animation: pulse 0.9s infinite alternate; text-shadow: 0 0 10px currentColor; }
+  .wm.omen small { display: block; font-family: 'EB Garamond', serif; font-size: 12px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
+  .wm.omen.bad { color: #ff5c80; } .wm.omen.warn { color: #ffd27a; }
+  @keyframes pulse { from { opacity: .55; transform-origin: center; } to { opacity: 1; } }
+  .wm.badge { width: 28px; height: 28px; line-height: 26px; border-radius: 50%; font-family: Cinzel, serif; font-size: 15px; color: #fff; background: rgba(20,12,40,.85); border: 2px solid #b9a8d8; }
+  .wm.badge.good { border-color: #6ff0b0; color: #c8ffe4; } .wm.badge.bad { border-color: #ff6d8e; color: #ffc8d4; }
+  .wm.badge.ground { border-style: dashed; }
+  .wm.badge.sel { width: 36px; height: 36px; line-height: 32px; font-size: 19px; border-color: var(--gold); box-shadow: 0 0 16px rgba(255,210,122,.7); color: var(--gold); }
+  .wm.edge::after { content: '➤'; position: absolute; left: 50%; top: 50%; margin: -9px 0 0 -7px; font-size: 16px; color: var(--gold); transform: rotate(var(--ang)) translateX(26px); text-shadow: 0 0 6px #000; }
+  .wm.omen.edge::after { color: #ff5c80; }
+  .wm.foe { text-align: center; }
+  .wm.foe .dia { display: inline-grid; place-items: center; width: 18px; height: 18px; transform: rotate(45deg); background: #8a0a24; border: 1.5px solid #ff5070; box-shadow: 0 0 8px #ff2050; }
+  .wm.foe .dia b { transform: rotate(-45deg); color: #fff; font-family: Cinzel, serif; font-size: 12px; }
+  .wm.foe .hpb { width: 54px; height: 5px; margin: 6px auto 0; background: rgba(0,0,0,.7); border: 1px solid rgba(255,90,110,.6); }
+  .wm.foe .hpb i { display: block; height: 100%; background: linear-gradient(#ff4060, #a01030); }
+  .wm.foe.boss .hpb { width: 110px; height: 7px; }
+  .wm.quest { font-family: Cinzel, serif; font-weight: 700; font-size: 26px; color: #ffd060; text-shadow: 0 0 10px #ffb020, 0 0 3px #000; }
+  .wm.echo { font-size: 14px; color: #ff9ab0; padding: 2px 8px; border: 1px dashed rgba(255,77,115,.7); background: rgba(40,0,15,.6); }
+  body.rewinding canvas#c { filter: hue-rotate(-40deg) saturate(1.6) contrast(1.1); }
+  body.rewinding #vignette { opacity: 1; background: radial-gradient(ellipse at center, rgba(120,0,60,0) 40%, rgba(160,20,90,.45) 80%, rgba(40,0,30,.9) 100%); }
+
+  #futures .threads { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 6px 0 2px; pointer-events: auto; }
+  #futures .threads .tl { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #ffd27a; margin-right: 4px; width: 100%; }
+  #futures .threads .tl small { text-transform: none; letter-spacing: 0; color: #a99cc4; font-size: 12px; }
+  #futures .thread { cursor: pointer; width: 30px; height: 22px; line-height: 20px; text-align: center; font-family: Cinzel, serif; font-size: 13px; border: 1px solid rgba(255,210,122,.4); color: #e8d8b0; background: rgba(255,210,122,.06); clip-path: polygon(15% 0, 100% 0, 85% 100%, 0 100%); }
+  #futures .thread.good { border-color: #6ff0b0; color: #c8ffe4; background: rgba(110,240,176,.12); }
+  #futures .thread.bad { border-color: #ff6d8e; color: #ffc8d4; background: rgba(255,109,142,.12); }
+  #futures .thread.on { background: rgba(255,210,122,.35); color: #fff; }
+  #futures .tnote { font-size: 13px; color: #d8cfe8; margin: 3px 0 4px; }
+  #futures .tnote .bad { color: #ff9ab0; } #futures .tnote .good { color: #a8ffcf; } #futures .tnote .warn { color: #ffd27a; }
+  #futures.on .detail { pointer-events: auto; }
+  #futures .none { color: #9a8fb8; font-style: italic; font-size: 14px; }
+  #futures .legend { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; font-size: 12.5px; color: #b9a8d8; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+  #futures .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  #futures .hint { margin-top: 8px; font-size: 12.5px; color: #cdb8ff; text-align: center; }
+  #bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; pointer-events: none; align-items: flex-end; }
+  .slot { width: 66px; height: 66px; border: 1px solid rgba(255,210,122,.5); background: radial-gradient(circle at 50% 35%, #2a1a4a, #0c0818); display: grid; place-items: center; position: relative; transform: rotate(45deg) scale(.82); box-shadow: 0 0 10px rgba(140,80,255,.3); }
+  .slot > div { transform: rotate(-45deg); text-align: center; }
+  .slot .ic { width: 34px; height: 34px; } .slot .ic svg { width: 100%; height: 100%; filter: drop-shadow(0 0 4px rgba(200,150,255,.6)); }
+  .slot.big .ic { width: 46px; height: 46px; }
+  .slot .k { position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%) rotate(-45deg); font-family: Cinzel, serif; font-size: 13px; color: var(--gold); white-space: nowrap; }
+  .slot.big { width: 84px; height: 84px; border-color: var(--gold); }
+  .slot.big .ic { font-size: 34px; color: var(--gold); text-shadow: 0 0 12px var(--gold); }
+  .slot.on { box-shadow: 0 0 22px var(--gold); background: radial-gradient(circle, #5a3a10, #1a0c28); }
+  .slot.cd { opacity: .45; }
+  .slot .n { position: absolute; right: -6px; bottom: -6px; transform: rotate(-45deg); font-size: 14px; color: var(--cyan); }
+  .lbl { position: absolute; bottom: -44px; width: 140px; left: 50%; margin-left: -70px; text-align: center; font-size: 12px; color: #a99cc4; transform: rotate(-45deg) translate(30px, 0); display: none; }
+  #toast { position: fixed; bottom: 128px; left: 50%; transform: translateX(-50%); font-size: 20px; text-align: center; pointer-events: none; text-shadow: 0 0 10px #000, 0 0 4px #000; transition: opacity .4s; opacity: 0; }
+  #toast.on { opacity: 1; }
+  #banner { position: fixed; top: 32%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #banner.on { opacity: 1; }
+  #banner h1 { font-family: Cinzel, serif; font-weight: 500; font-size: 46px; color: var(--gold); margin: 0; letter-spacing: .08em; text-shadow: 0 0 24px rgba(255,180,60,.6); }
+  #banner p { font-size: 19px; color: #e0d4f4; margin: 6px 0 0; text-shadow: 0 0 8px #000; }
+  #tip { position: fixed; left: 0; top: 0; pointer-events: none; font-size: 14px; padding: 3px 9px; background: rgba(10,6,22,.85); border: 1px solid rgba(255,210,122,.4); color: #f2e6cc; white-space: nowrap; display: none; }
+  #tip small { color: #a99cc4; }
+  #help { position: fixed; left: 18px; top: 108px; max-width: 300px; font-size: 13px; color: #9a8fb8; pointer-events: none; line-height: 1.5; text-shadow: 0 0 4px #000; }
+  #help b { color: #d8c8ff; font-weight: 600; }
+  #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(20,10,40,.82), rgba(4,2,10,.96)); z-index: 10; }
+  #overlay.hide { display: none; }
+  #overlay .card { max-width: 760px; padding: 32px 40px; text-align: center; }
+  #overlay h1 { font-family: Cinzel, serif; font-weight: 500; color: var(--gold); font-size: 54px; margin: 0 0 4px; letter-spacing: .1em; text-shadow: 0 0 30px rgba(255,180,60,.5); }
+  #overlay h2 { font-family: Cinzel, serif; font-weight: 500; color: #cdb8ff; font-size: 18px; letter-spacing: .25em; margin: 0 0 22px; }
+  #overlay p { font-size: 19px; line-height: 1.5; color: #e2d8f0; margin: 10px 0; }
+  #overlay .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; text-align: left; margin: 22px auto; width: max-content; font-size: 17px; }
+  #overlay .keys b { font-family: Cinzel, serif; color: var(--gold); font-weight: 500; }
+  #overlay button { margin-top: 18px; font-family: Cinzel, serif; font-size: 20px; padding: 10px 34px; background: linear-gradient(#3a2464, #1c1036); color: var(--gold); border: 1px solid var(--gold); cursor: pointer; letter-spacing: .1em; }
+  #overlay button:hover { box-shadow: 0 0 20px rgba(255,210,122,.5); }
+  #overlay ul { text-align: left; font-size: 18px; margin: 16px auto; width: max-content; }
+  #overlay li.good { color: #a8ffcf; } #overlay li.bad { color: #ff8aa2; }
+  #death { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(ellipse at center, rgba(60,0,30,.2), rgba(20,0,20,.75)); }
+  #death.on { opacity: 1; }
+  #death div { text-align: center; }
+  #death h1 { font-family: Cinzel, serif; font-weight: 500; color: #ff9ab0; font-size: 40px; margin: 0; letter-spacing: .08em; }
+  #death p { font-size: 20px; color: #e8d8f0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vignette"></div>
+<div id="hurt"></div>
+<div id="labels"></div>
+<div id="hud">
+  <div id="portrait"><svg viewBox="0 0 100 100" width="100" height="100"><defs><radialGradient id="pg" cx="40%" cy="35%"><stop offset="0" stop-color="#6a3aa0"/><stop offset="1" stop-color="#0e0818"/></radialGradient><linearGradient id="sk" x1="0" x2="1"><stop offset="0" stop-color="#e8c0a8"/><stop offset="1" stop-color="#9a6a70"/></linearGradient></defs><rect width="100" height="100" fill="url(#pg)"/><path d="M22 100c2-16 10-24 22-28l6 6 6-6c12 4 20 12 22 28z" fill="#2a1840"/><path d="M38 74c4 6 8 9 12 9s8-3 12-9l6 6c-5 7-11 11-18 11s-13-4-18-11z" fill="#9a30e0"/><path d="M50 26c-10 0-16 8-16 19 0 12 7 22 16 22s16-10 16-22c0-11-6-19-16-19z" fill="url(#sk)"/><path d="M32 46c-2-16 6-26 19-26 12 0 19 8 18 22-3-7-9-11-15-11-4 4-12 8-22 15z" fill="#140c18"/><path d="M66 34c8 6 10 16 6 28-1-8-3-13-6-16z" fill="#140c18"/><path d="M42 47c2-1 5-1 7 0M53 47c2-1 5-1 7 0" stroke="#2a1420" stroke-width="1.6" fill="none"/><path d="M47 58c2 1 4 1 6 0" stroke="#7a3040" stroke-width="1.4" fill="none"/></svg></div>
+  <div>
+    <div class="bar" id="hp"><div></div><span>100 / 100</span></div>
+    <div class="bar" id="focus"><div></div><span>Focus</span></div>
+    <div id="lures"></div>
+  </div>
+</div>
+<div id="minimap"><canvas width="180" height="180"></canvas><div class="n">N</div></div>
+<div id="obj"><h2><span class="qi">!</span><span class="qt"></span></h2><p></p><ul></ul></div>
+<div id="futures">
+  <h3>Possible Futures</h3>
+  <div class="sub">— YOUR CHOICES, AND WHAT EACH CHANGES —</div>
+  <div class="why"></div>
+  <div class="cards"></div>
+  <div class="detail"></div>
+  <div class="hint">Hover or press <b>0–9</b> to see a choice · <b>Click</b>/<b>Enter</b> commit · <b>R</b> weave a thread<br>Point anywhere for your own · <b>Q</b>/<b>F</b>/<b>Shift</b> marble, mist, dash · <b>Space</b> leave</div>
+</div>
+<div id="bar">
+  <div class="slot" id="s-act"><div><div class="ic"><svg viewBox="0 0 40 40"><path d="M30 6l4 4-16 16-4-4z" fill="#d8e0ff"/><path d="M12 22l6 6-3 3-6-6z" fill="#c9a040"/><path d="M8 28l4 4-3 3-4-4z" fill="#8a6a30"/></svg></div></div><div class="k">CLICK</div></div>
+  <div class="slot" id="s-rip"><div><div class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="#e8d8ff" stroke-width="2.4"><path d="M8 8l24 24M32 8L8 32"/><circle cx="20" cy="20" r="14" stroke="#c9a0ff" stroke-width="1.6"/></svg></div></div><div class="k">R-CLICK</div></div>
+  <div class="slot" id="s-dash"><div><div class="ic"><svg viewBox="0 0 40 40"><path d="M6 26c8-2 14-8 18-18 2 6 1 11-2 15 5-1 9-4 12-8-1 10-9 17-20 17-3 0-6-2-8-6z" fill="#c9b0ff"/></svg></div></div><div class="k">SHIFT</div></div>
+  <div class="slot big" id="s-sight"><div><div class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="#ffd27a" stroke-width="2"><path d="M3 20c5-8 11-12 17-12s12 4 17 12c-5 8-11 12-17 12S8 28 3 20z"/><circle cx="20" cy="20" r="6" fill="#ffd27a"/><circle cx="20" cy="20" r="2.5" fill="#2a1a40" stroke="none"/></svg></div></div><div class="k">SPACE</div></div>
+  <div class="slot" id="s-lure"><div><div class="ic"><svg viewBox="0 0 40 40"><circle cx="15" cy="24" r="7" fill="#7fe3ff" opacity=".85"/><circle cx="26" cy="16" r="5" fill="#b0f0ff" opacity=".85"/><circle cx="13" cy="21" r="2" fill="#fff"/></svg></div></div><div class="k">Q</div><div class="n">1</div></div>
+  <div class="slot" id="s-mist"><div><div class="ic"><svg viewBox="0 0 40 40"><path d="M10 28c-4 0-6-3-6-6s3-6 6-6c1-5 5-8 10-8s9 4 10 8c4 0 6 3 6 6s-3 6-6 6z" fill="#b8c8f0" opacity=".9"/></svg></div></div><div class="k">F</div><div class="n">1</div></div>
+  <div class="slot" id="s-weave"><div><div class="ic"><svg viewBox="0 0 40 40"><rect x="9" y="8" width="14" height="22" rx="2" fill="#3a1a60" stroke="#ffd27a" transform="rotate(-14 16 19)"/><rect x="17" y="10" width="14" height="22" rx="2" fill="#4a2080" stroke="#ffd27a" transform="rotate(10 24 21)"/><path d="M24 17l2 3 3 1-3 1-2 3-2-3-3-1 3-1z" fill="#ffd27a"/></svg></div></div><div class="k">R</div><div class="n">2</div></div>
+</div>
+<div id="help"><b>Space</b> see your choices · <b>Click</b> move / strike / talk · <b>WASD</b> move<br><b>Right-click</b> riposte · <b>Shift</b> dash · <b>Q</b> marble · <b>F</b> mist · <b>R</b> (while looking) weave a thread · <b>E</b> use</div>
+<div id="toast"></div>
+<div id="banner"><h1></h1><p></p></div>
+<div id="tip"></div>
+<div id="death"><div><h1>A future in which you die.</h1><p>No. Not that one.</p></div></div>
+<div id="overlay">
+  <div class="card">
+    <h1>THE DIVINER</h1>
+    <h2>A PROTOTYPE OF FUTURES</h2>
+    <p>You are no fighter. A knife, a quick step, a pocket of marbles.<br>But you can see what is about to happen — every way it could go — and choose.</p>
+    <div class="keys">
+      <b>SPACE</b><span>Look into the futures. Time nearly stops and your choices are laid out — with what each one changes.</span>
+      <b>0–9 · CLICK</b><span>Preview a choice; click or Enter to commit. Point anywhere to ask your own question.</span>
+      <b>R</b><span>Fateweave — while looking, pick one thread of a choice and make that exact future real.</span>
+      <b>R-CLICK</b><span>Riposte — turn aside a blow at the instant it lands. Foresight tells you the instant.</span>
+      <b>F · Q · SHIFT</b><span>Mist that blinds sight lines · a marble to draw attention · dash</span>
+      <b>CLICK · WASD</b><span>Move, strike, talk</span>
+    </div>
+    <p style="font-size:16px;color:#a99cc4">Strikes land ×3 on anyone recovering or stunned — and ×5 on anyone who hasn’t seen you.</p>
+    <button id="start">Begin</button>
+  </div>
+</div>
+<script src="./dist/game.js"></script>
+</body>
+</html>

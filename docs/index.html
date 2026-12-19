@@ -21,6 +21,8 @@
   section a{max-width:510px}
   img{width:100%;display:block;aspect-ratio:800/520;object-fit:cover;border-radius:18px}
   .meta{margin:16px 0 8px;font:13px monospace;text-transform:uppercase;letter-spacing:.05em}
+  .device{margin-left:auto;background:#e3ece2;padding:5px 9px;border-radius:20px;font:500 12px system-ui;text-transform:none;letter-spacing:normal}
+  .desktop{background:#e9e3fa;color:#482987}
   h2{font-size:30px;letter-spacing:-.045em;margin:0}
   h2::after{content:'↗';float:right;font-weight:400}
   section a:is(:hover,:focus-visible) h2{color:#5639b7}
@@ -35,7 +37,7 @@
 </main>
 <template>
   <a><img alt="" width="800" style="height:auto">
-    <div class="meta"><span></span><span></span></div>
+    <div class="meta"><span></span><span class="category"></span><span class="device"></span></div>
     <h2></h2><p></p>
   </a>
 </template>
@@ -52,7 +54,10 @@
       card.href = `./${item.name}/`;
       card.querySelector('img').src = card.href+item.preview;
       card.querySelector('span').textContent = String(i+1).padStart(2,'0');
-      card.querySelector('span:last-child').textContent = item.category;
+      card.querySelector('.category').textContent = item.category;
+      const badge = card.querySelector('.device');
+      badge.textContent = item.device;
+      badge.classList.toggle('desktop',item.device==='Desktop only');
       card.querySelector('h2').textContent = item.title;
       card.querySelector('p').textContent = item.description;
       list.append(card);

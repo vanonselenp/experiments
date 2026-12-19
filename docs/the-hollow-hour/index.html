@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#100e22" />
+    <title>The Hollow Hour · A Divination RPG</title>
+    <link rel="icon" href="data:," />
+    <script type="module" crossorigin src="./assets/index-teB_3BMv.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BEYJy_kR.css">
+  </head>
+  <body>
+    <div id="loading" role="status">✧ &nbsp; Entering Blackfriars &nbsp; ✧</div>
+    <canvas id="game"></canvas>
+    <div id="shade"></div>
+    <canvas id="overlay"></canvas>
+    <header>
+      <div class="seal"><svg viewBox="0 0 100 100" id="crest"></svg></div>
+      <div id="vitals">
+        <div>The Diviner <span id="hp"></span></div>
+        <div>Mira <span id="life"></span></div>
+      </div>
+    </header>
+    <div id="quest">
+      <div class="eyebrow" id="district">BLACKFRIARS &nbsp;·&nbsp; I / III</div>
+      <h1>The Last Ferry</h1>
+      <div id="objective">Escort Mira to the ferry</div>
+    </div>
+    <aside>
+      <canvas width="300" height="300" id="map"></canvas>
+      <div id="utility">
+        <button id="sound" title="Toggle sound (M)" aria-label="Toggle sound"></button
+        ><button id="pause" title="Pause and controls (Esc)" aria-label="Pause">Ⅱ</button>
+      </div>
+    </aside>
+    <div id="forecast">
+      <div class="eyebrow">✧ &nbsp; FUTURE SIGHT &nbsp; ✧</div>
+      <div id="prediction"></div>
+      <div id="instruction"></div>
+    </div>
+    <div id="toast"></div>
+    <footer>
+      <div id="cue"></div>
+      <div id="skills"></div>
+    </footer>
+    <dialog id="menu">
+      <div class="eyebrow">✧ &nbsp; BLACKFRIARS &nbsp; ✧</div>
+      <h2 id="title">The Last Ferry</h2>
+      <div id="help"></div>
+      <button id="resume">Resume</button>
+      <button id="restart">Start over</button>
+    </dialog>
+  </body>
+</html>
