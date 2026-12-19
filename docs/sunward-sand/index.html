@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#202c37">
+<title>Sunward · Sand</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#202c37;overflow:hidden;overscroll-behavior:none;color:#fff2da;font:600 14px system-ui;font-variant-numeric:tabular-nums}
+main{position:relative;margin:auto;height:100vh;height:100dvh;max-width:min(100%,62dvh);overflow:hidden}
+canvas{width:100%;height:100%;display:block;cursor:crosshair}
+header,footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;gap:8px;pointer-events:none}
+header{top:max(12px,env(safe-area-inset-top));background:#202c37f5;padding:9px 12px;border-radius:18px;justify-content:space-between}
+b{font-size:11px;letter-spacing:2px;color:#ffd794}
+#wind{font-size:26px;color:#ffdb90}
+small{display:block;font-size:11px;color:#ffdda7}
+footer{bottom:max(14px,env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center}
+button{font:inherit;border:none;border-radius:26px;min-height:48px;padding:0 14px;background:#fff0cc;color:#203040;pointer-events:auto;cursor:pointer;box-shadow:0 3px 0 #773e3355}
+#play{background:#202c37;color:#fff2da;flex:1}
+button:disabled{opacity:.65}
+#hint{background:#342635dc;padding:7px 11px;border-radius:12px;text-align:center;font-size:13px;max-width:100%}
+nav{display:flex;width:100%;gap:8px}
+@media(max-width:355px){button{padding:0 10px}header{padding:6px 9px;font-size:12px}b{letter-spacing:1px}}
+</style>
+<main>
+<canvas aria-label="Drag across the dunes to draw one protective wall"></canvas>
+<header><div><b>SUNWARD</b><div id="clock"></div></div><span id="wind"></span><div id="forecast"></div><div>Hatch<small id="depth"></small></div></header>
+<footer><div id="hint" role="status"></div><nav><button id="reset">↺ Reset</button><button id="erase">Erase</button><button id="play">▶ Start</button></nav></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
+const scene=document.createElement('canvas'),c=scene.getContext('2d'),screenCtx=canvas.getContext('2d');
+const X=32,Y=64,N=X*Y,turn=540,end=1200,rim=1.45;
+const {sin,cos,abs,min,max,hypot,round,floor,PI}=Math;
+const sand=new Float64Array(N),delta=new Float64Array(N),solid=new Uint8Array(N);
+const vx=new Float64Array(N),vy=new Float64Array(N);
+let tick,running,wall,drag,peak,burial,worst,inflow,outflow,initial,depth,dirty,acc;
+const tower=(x,y)=>hypot(x-21,y-16)<2.35;
+const hatch=(x,y)=>hypot(x-15,y-46)<2.65;
+function barriers(){
+  solid.fill(0);
+  for(let i=0;i<N;i++) if(tower(i%X,i>>5))solid[i]=2;
+  if(wall)for(const i of wall)solid[i]=1;
+  $('erase').disabled=!wall||tick===end;
+  dirty=true;
+}
+function reset(){
+  tick=peak=depth=inflow=outflow=acc=0;
+  running=false; wall=drag=burial=null; worst={h:0};
+  barriers();
+  for(let i=0;i<N;i++){
+    const x=i%X,y=i>>5;
+    sand[i]=solid[i]||hypot(x-15,y-46)<5?0:
+      .06+.53*max(0,sin(.41*y+.25*x+sin(x*.4)))**4;
+  }
+  initial=sand.reduce((a,b)=>a+b);
+  vx.fill(0);vy.fill(.12);resetDust();
+  statusText();
+}
+// One synchronous transport step per simulated tenth of a second.
+function step(){
+  const east=tick>=turn, storm=tick>=300&&tick<980;
+  delta.fill(0); vx.fill(0);vy.fill(0);
+  function feed(i,x){
+    const q=(storm?.49:.12)*(.66+.34*cos(x*.31+tick*.017))*(east?.61:1);
+    delta[i]+=q; inflow+=q;
+  }
+  for(let x=0;x<X;x++)feed(x,x);
+  if(east)for(let y=1;y<Y;y++)feed(y*X,y);
+  for(let i=0;i<N;i++){
+    const h=sand[i],x=i%X,y=i>>5;
+    if(!h)continue;
+    // Transmit over the crest; divert the rest along the obstacle.
+    function send(dx,dy,q,divert=true){
+      if(!q)return;
+      const j=i+dx+dy*X;
+      if(x+dx<0||x+dx>=X||j<0||j>=N)outflow+=q;
+      else {
+        if(solid[j]){
+          const pass=solid[j]===2?0:max(0,1-9/h);
+          if(divert){
+            const side=q*(1-pass)*.42;
+            send(dy,-dx,side,false);send(-dy,dx,side,false);
+          }
+          q*=pass;
+        }
+        delta[j]+=q;
+      }
+      delta[i]-=q;vx[i]+=dx*q;vy[i]+=dy*q;
+    }
+    const q=h*(storm?.29:.21);
+    send(0,1,east?q*.54:q);
+    if(east)send(1,0,q*.46);
+    for(const d of [-X,X,-1,1]){
+      if((d===-1&&!x)||(d===1&&x===X-1))continue;
+      const diff=h-sand[i+d]-.4;
+      if(diff>0)send(abs(d)===1?d:0,abs(d)===X?d/X:0,diff*.085,false);
+    }
+  }
+  let sum=0,n=0;
+  for(let i=0;i<N;i++){
+    sand[i]+=delta[i];
+    const x=i%X,y=i>>5;
+    if(hatch(x,y)){sum+=sand[i];n++}
+    if(sand[i]>worst.h)worst={x,y,h:sand[i],at:tick+1};
+  }
+  tick++; depth=sum/n/rim; peak=max(peak,depth);
+  if(depth>=1&&!burial)burial=tick;
+  if(tick===end)running=false;
+  dirty=true;statusText();
+}
+function statusText(){
+  const done=tick===end;
+  $('clock').textContent=`${Math.ceil((end-tick)/10)}s left`;
+  $('wind').textContent=tick<turn?'↓':'↘';
+  $('forecast').innerHTML=(tick<300?'Breeze':tick<980?'Storm':'Easing')+
+    '<small>'+(tick<turn?`↘ in ${Math.ceil((turn-tick)/10)}s`:tick<980?'Wind steady':'Clearing')+'</small>';
+  $('depth').textContent=floor(depth*100)+'% of rim';
+  $('play').textContent=done?'↻ Replay':running?'Ⅱ Pause':tick?'▶ Resume':'▶ Start';
+  $('erase').disabled=!wall||done;
+  $('hint').textContent=done?`${burial?'Buried at '+burial/10+'s':'Hatch clear'} · Peak ${floor(peak*100)}% · ◆ Worst drift`:
+    drag&&!drag.valid?'Keep the wall clear of the tower and hatch':
+    burial?`Rim reached at ${burial/10}s · Peak ${floor(peak*100)}%`:
+    !wall?'Drag a wall to keep sand off the hatch':tick<300?`Storm in ${Math.ceil((300-tick)/10)}s · Drag to replace wall`:'Drag to replace wall · Keep below 100%';
+}
+let W,H,s,t;
+function resize(){
+  const dpr=min(devicePixelRatio||1,3);
+  W=canvas.clientWidth;H=canvas.clientHeight;
+  scene.width=canvas.width=round(W*dpr);scene.height=canvas.height=round(H*dpr);
+  c.setTransform(dpr,0,0,dpr,0,0);
+  screenCtx.setTransform(dpr,0,0,dpr,0,0);
+  s=W/X;t=H/Y;dirty=true;drag=null;
+}
+window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',resize);
+function point(e){
+  const r=canvas.getBoundingClientRect();
+  return [min(31,max(0,floor((e.clientX-r.left)/s))),min(63,max(0,floor((e.clientY-r.top)/t)))];
+}
+function trace(e){
+  const [a,b]=drag.start,[x,y]=point(e),dx=x-a,dy=y-b,L=hypot(dx,dy);
+  const f=min(1,11/(L||1)),cells=new Set();
+  drag.valid=true;
+  for(let k=0;k<=60;k++){
+    const u=a+round(dx*f*k/60),v=b+round(dy*f*k/60);
+    if(tower(u,v)||hypot(u-15,v-46)<3.5||v<7||v>53)drag.valid=false;
+    cells.add(v*X+u);
+  }
+  drag.cells=cells;dirty=true;statusText();
+}
+canvas.onpointerdown=e=>{
+  if(drag||tick===end||e.button!==0)return;
+  canvas.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,start:point(e)};trace(e);
+};
+canvas.onpointermove=e=>{if(drag?.id===e.pointerId)trace(e)};
+canvas.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return;
+  trace(e);
+  if(drag.valid&&drag.cells.size>=2)wall=drag.cells;
+  drag=null;barriers();statusText();
+};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(drag?.id===e.pointerId){drag=null;dirty=true;statusText()}
+};
+for(const event of ['touchstart','touchmove','touchend','touchcancel'])
+  canvas.addEventListener(event,e=>e.preventDefault(),{passive:false});
+$('reset').onclick=reset;
+$('erase').onclick=()=>{wall=null;barriers();statusText()};
+$('play').onclick=()=>{if(tick===end)reset();running=!running;statusText()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){running=false;statusText()}});
+
+// Draw in grid units. The fixed dune relief is rock beneath the mobile layer.
+function poly(color,...p){
+  c.fillStyle=color;c.beginPath();c.moveTo(p[0],p[1]);
+  for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
+  c.closePath();c.fill();
+}
+function oval(x,y,r,color){
+  c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,r*.62,0,0,2*PI);c.fill();
+}
+const hash=i=>abs(sin(i*83.71)*17367)%1;
+function terrain(){
+  c.fillStyle='#ed9960';c.fillRect(-1,-1,34,66);
+  let prev;
+  for(let y=-4;y<70;y+=2){
+    const row=[];
+    for(let x=-4;x<38;x+=2){
+      const i=min(63,max(0,y))*X+min(31,max(0,x)),h=sand[i];
+      const a=x+hash(i)*1.3,b=y+hash(i+5)*1.1;
+      const z=1.1*sin(b*.42+a*.27+sin(a*.36))+.6*sin(a*.46-b*.23)+min(h,3)*1.1;
+      const p=[a,b-z*.49,z,h],j=row.length;row.push(p);
+      if(!prev||!j)continue;
+      function face(A,B,D){
+        const light=(B[2]-A[2])*.58+(D[2]-B[2])*.33;
+        const k=min(1.5,max(-1.7,light)),dust=min(1,(A[3]+B[3]+D[3])/5);
+        const color=`rgb(${235+25*k+13*dust},${146+34*k+26*dust},${91+19*k+17*dust})`;
+        poly(color,A[0],A[1],B[0],B[1],D[0],D[1]);
+        c.strokeStyle=color;c.lineWidth=.055;c.stroke();
+      }
+      face(prev[j-1],prev[j],p);face(prev[j-1],row[j-1],p);
+    }
+    prev=row;
+  }
+  // Join adjacent high cells into a continuous crest.
+  for(let i=0;i<N;i++){
+    const x=i%X,y=i>>5;
+    if(!x||max(sand[i-1],sand[i])<2.2)continue;
+    const rise=h=>min(3,max(0,(h-2.2)*.55));
+    const a=y-rise(sand[i-1]),b=y-rise(sand[i]);
+    poly('#ffe097a8',x-.5,a,x+.5,b,x+.5,y+1,x-.5,y+1);
+    poly('#913e4138',x-.5,a,x+.5,b,x+.5-(y-b)*.6,b-.4,x-.5-(y-a)*.6,a-.4);
+  }
+}
+function ruin(){
+  c.save();c.translate(21.5,16.5);
+  poly('#65385288',-2,-1,1,1,-8,6,-10,6.5,-7,4,-11,5);
+  for(let i=0;i<22;i++){
+    const x=hash(i)*9-5,y=hash(i+44)*3-1,r=.12+hash(i+1)*.45;
+    oval(x-.4,y+.3,r,'#81475188');oval(x,y,r,'#cf7960');oval(x+.1,y-.15,r*.8,'#ffc98c');
+  }
+  c.transform(1,0,-.18,1,0,0);
+  poly('#934e48',-2,0,-1.7,-6,1.7,-6,2,0,0,1);
+  poly('#d38360',-1,-5,1.6,-6,2,0,0,1);
+  poly('#ffd59a',.5,-5.3,1.8,-6,2,0,.6,.72);
+  for(const x of [-1.6,-.45,.76]){
+    const y=x===-.45?-7:-8;
+    poly('#b56754',x,0,x,y,x+.46,y,x+.56,0);
+    poly('#ffe1a6',x+.34,0,x+.34,y,x+.64,y-.15,x+.69,0);
+    poly('#673848',x+.1,-4,x+.1,-5,x+.34,-5,x+.34,-4);
+  }
+  poly('#ffe5ae',-1.75,-7.7,-1.6,-8.2,.2,-7.95,.1,-7.5);
+  poly('#9e5650',-2,-5.8,0,-5.15,2,-5.9,2,-5.4,0,-4.7,-2,-5.3);
+  poly('#633a40',-.68,.67,-.6,-1.32,-.23,-1.68,.15,-1.35,.22,.83);
+  c.restore();
+}
+function lift(){
+  c.save();c.translate(15.5,46.5);
+  for(let i=0;i<24;i++){
+    const a=i*PI/12,b=a+.245;
+    const h=sand[(46+round(3*sin(a)))*X+15+round(3*cos(a))];
+    const r=4.7-min(2.3,h*1.8);
+    poly(i%2?'#ca9175':'#d9a181',2*cos(a),1.3*sin(a),r*cos(a),r*.65*sin(a),r*cos(b),r*.65*sin(b),2*cos(b),1.3*sin(b));
+  }
+  oval(-1,.5,3.1,'#61384e88');
+  for(const [y,r,col] of [[0,2.9,'#694751'],[-.25,2.85,'#b58175'],[-.55,2.8,'#ffae33'],[-.85,2.75,'#e8b896'],[-1.1,2.67,'#fff1cc'],[-1.1,2.22,'#9a7166'],[-1.14,2.08,'#ffdbac']])oval(0,y,r,col);
+  poly('#b98267',-.07,-2.42,.07,-2.42,.07,.13,-.07,.13);
+  oval(0,-1.1,.43,'#604855');oval(0,-1.15,.29,depth>=1?'#ff702d':'#72f4eb');
+  c.save();c.beginPath();c.rect(-3.2,1.85-min(1,depth)*4.8,6.4,5);c.clip();
+  oval(0,-.36,3.12,'#efab6d');oval(.2,-.68,2.75,'#ffca82');c.restore();
+  c.restore();
+}
+function fence(cells,bad){
+  if(!cells)return;
+  for(const i of cells){
+    const x=i%X+.5,y=(i>>5)+.5;
+    poly('#6a395577',x-.5,y-.45,x+.6,y+.4,x-1.6,y+1.7,x-2.5,y+1);
+  }
+  for(const i of [...cells].sort((a,b)=>a-b)){
+    const x=i%X+.5,y=(i>>5)+.5;
+    c.fillStyle=bad?'#b43d31':'#ba806c';c.fillRect(x-.56,y-1.48,1.12,1.87);
+    c.fillStyle=bad?'#fb5932':'#ffdfa6';c.fillRect(x-.42,y-1.35,.88,1.65);
+    c.fillStyle='#fff3d5';c.fillRect(x-.56,y-1.8,1.12,.56);
+    c.fillStyle=bad?'red':'#347778';c.fillRect(x-.42,y-1.72,.86,.18);
+  }
+}
+function render(){
+  c.save();c.scale(s,t);
+  terrain();ruin();lift();fence(drag?drag.cells:wall,drag&&!drag.valid);
+  if(tick>=300&&tick<980){c.fillStyle='#97402929';c.fillRect(0,0,X,Y)}
+  if(tick===end){
+    c.fillStyle='#36283b';c.font='bold 2px system-ui';c.textAlign='center';
+    c.fillText('◆',max(1,min(31,worst.x+.5)),max(8,min(53,worst.y+.5)));
+  }
+  c.restore();dirty=false;
+}
+const dust=[];
+function resetDust(){
+  for(let k=0;k<420;k++)dust[k]={x:hash(k)*X,y:hash(k+460)*Y,life:hash(k+900)*2};
+}
+function drawDust(dt){
+  const g=screenCtx;
+  g.drawImage(scene,0,0,W,H);
+  g.save();g.scale(s,t);
+  g.lineWidth=.09;g.strokeStyle='#fff3cda6';g.lineCap='round';g.beginPath();
+  for(const p of dust){
+    const i=floor(p.x)+X*floor(p.y);
+    const speed=min(7,1.4/(hypot(vx[i],vy[i])||1)),dx=vx[i]*speed,dy=vy[i]*speed;
+    if(!solid[i]){
+      g.moveTo(p.x,p.y);g.lineTo(p.x-dx*.6,p.y-dy*.6);
+    }
+    p.x+=dx*dt*5;p.y+=dy*dt*5;p.life-=dt;
+    if(p.life<=0||p.x<0||p.x>=X||p.y<0||p.y>=Y||solid[i]){
+      p.x=hash(i+tick+p.life)*X;p.y=hash(i+tick+p.x)*Y;p.life=2;
+    }
+  }
+  g.stroke();g.restore();
+}
+let last=performance.now();
+function frame(now){
+  const dt=min((now-last)/1000,1/30);last=now;
+  if(running&&!drag){
+    acc+=dt;
+    if(acc>=.1){acc-=.1;step()}
+  }
+  const moving=running&&!drag;
+  if(dirty||moving){
+    if(dirty)render();
+    drawDust(moving?dt:0);
+  }
+  requestAnimationFrame(frame);
+}
+resize();reset();requestAnimationFrame(frame);
+</script>

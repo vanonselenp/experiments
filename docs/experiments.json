@@ -1,4 +1,7 @@
 [
+  {"name":"sunward-community","title":"Sunward · Community","category":"Games","device":"Mobile + desktop","description":"Bring water back to the first garden, then decide where to send your crew before the next storm.","preview":"preview.jpg"},
+  {"name":"sunward-machines","title":"Sunward · Machines","category":"Games","device":"Mobile + desktop","description":"Put a wind-powered digger to work. Keep the lift and pump clear through a shifting storm.","preview":"preview.jpg"},
+  {"name":"sunward-sand","title":"Sunward · Sand","category":"Games","device":"Mobile + desktop","description":"Draw one wall to keep a desert hatch clear as the wind turns.","preview":"preview.jpg"},
   {"name":"the-hollow-hour","title":"The Hollow Hour","category":"Games","device":"Desktop only","description":"Rewind time, steal the ledger and catch the last ferry out of Blackfriars.","preview":"preview.jpg"},
   {"name":"the-diviner","title":"The Diviner","category":"Games","device":"Desktop only","description":"See how each choice plays out, then weave one possible future into reality.","preview":"preview.jpg"},
   {"name":"knot","title":"Knot","category":"Three.js","device":"Mobile + desktop","description":"Turn a faceted knot in light and shadow.","preview":"preview.jpg"},
