@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#282f2e">
+<title>Sunward · The First Foothold</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:root{--ink:#20292b;--gold:#ffab46;--glass:rgba(30,39,41,.955);--line:#fff3d32b;--edge:clamp(12px,2vw,30px);--left:max(var(--edge),env(safe-area-inset-left));--right:max(var(--edge),env(safe-area-inset-right));--top:max(var(--edge),env(safe-area-inset-top));--bottom:max(var(--edge),env(safe-area-inset-bottom))}
+body{margin:0;overflow:hidden;position:fixed;inset:0;background:#dda967;color:#fff7df;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}
+canvas,#haze{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#haze{background:linear-gradient(#f8ddad66,transparent 31%,transparent 78%,#432a2325),radial-gradient(ellipse,transparent 52%,#93482522);pointer-events:none}
+#marks{pointer-events:none}
+button,a{font:inherit;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
+button{min-width:44px;min-height:44px;background:none;border:0;border-radius:9px;padding:6px 11px;font-weight:600}
+button:disabled{opacity:.52;cursor:default}
+button:active,button:focus-visible{background:#ffffff23}
+@media(hover:hover){button:hover{background-color:#465054}}
+button.on,.primary{background:var(--gold);color:#192224;box-shadow:inset 0 1px #fff5be6b}
+button.on:hover,.primary:hover{background:#ffbe66}
+button svg{width:22px;height:22px;flex-shrink:0}
+.panel,dialog{background:var(--glass);box-shadow:0 3px 9px #44260829,0 10px 26px #4e2b1019,inset 0 0 0 1px #ffefd526;border-radius:14px}
+.row{display:flex;align-items:center;gap:10px}
+.float{position:absolute}
+#brand{left:var(--left);top:var(--top);padding:0 17px;height:58px}
+#brand strong{letter-spacing:3.3px;font-size:16px;font-weight:800}
+#brand svg{width:33px;color:var(--gold)}
+time{border-left:1px solid var(--line);padding-left:13px;font:13px ui-monospace,monospace;color:#eedfc8}
+#goal{top:calc(var(--top) + 68px);left:var(--left);min-height:44px;font-size:13px;padding-inline:14px;gap:10px}
+#goal svg,#wind svg,#grid svg,#centre svg,.accent{color:var(--gold)}
+#goal span{font:12px ui-monospace,monospace;color:#ddd1bb}
+#wind{top:var(--top);left:50%;transform:translateX(-50%);height:58px;text-align:left;gap:13px;padding:0 17px}
+#wind svg{width:34px;height:34px}
+small{display:block;color:#cfccbf;font-size:12px;font-weight:500;line-height:1.5}
+#systems{top:var(--top);right:var(--right)}
+#grid{height:58px;text-align:left;padding:0 17px}
+#pause{height:58px;width:58px}
+#side{right:var(--right);top:46%;transform:translateY(-50%);display:grid;gap:9px}
+#side .panel{display:grid;padding:3px}
+#side button{padding:6px}
+#side .panel button+button{border-top:1px solid var(--line)}
+#dock{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);display:flex;gap:10px;white-space:nowrap}
+#tools,#stats,#stop{padding:6px;gap:3px}
+#tools button,#stop{flex-direction:column;font-size:12px;gap:5px;width:72px;height:65px;letter-spacing:.12px}
+#tools svg,#stop svg{width:26px;height:26px}
+#stop{height:77px;color:#ffad8f}
+#stats{padding:6px 14px 6px 7px;gap:12px}
+#centre{flex-direction:column;font-size:10px;letter-spacing:1px;gap:1px;padding:5px;height:62px}
+#centre svg{width:48px;height:33px}
+#gauges{display:grid;grid-template-columns:auto auto;gap:6px 14px;font-size:13px;border-left:1px solid var(--line);padding-left:13px}
+#gauges span{display:flex;align-items:center;gap:5px}
+#gauges svg{width:16px;height:16px;color:#e5c48d}
+#gauges span:first-child svg{color:#ffbc50}
+#gauges span:last-child svg{color:#76cee2}
+#hint,#tray{left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 90px);max-width:calc(100% - var(--left) - var(--right));width:max-content}
+#hint{padding:4px 14px;font-size:13px;min-height:44px;font-weight:500;white-space:normal;line-height:1.32}
+#hint svg{width:18px;color:var(--gold)}
+#tray{bottom:calc(var(--bottom) + 143px);padding:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:min(740px,100% - var(--left) - var(--right));max-height:38vh;overflow:auto}
+#tray:empty,[hidden]{display:none!important}
+#tray button{font-size:13px;background:#ffffff0e;flex:auto}
+#tray button:hover{background:#ffffff26}
+#tray button.primary{background:var(--gold)}
+#tray button small{font-size:11px}
+#tray .detail{align-self:center;padding:5px 11px;font-size:13px;white-space:pre-line}
+dialog{color:inherit;padding:22px;border:0;width:min(440px,92vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:#222c2e}
+dialog::backdrop{background:#14171559}
+dialog h2{margin:0 auto 0 0;font-size:20px;letter-spacing:-.4px}
+dialog h3{font-size:12px;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin:21px 0 9px}
+dialog p{color:#e2decd;margin:10px 0}
+dialog button:not(.primary),dialog a{background:#ffffff0c;min-height:44px;border-radius:9px;padding:9px 12px;font-size:13px}
+dialog .options{display:flex;flex-wrap:wrap;gap:6px}
+.options>*{flex:auto}
+dialog .record{display:flex;width:100%;justify-content:start;margin:4px 0;text-align:left}
+dialog b{color:#ffbd6d}
+#load{position:absolute;inset:0;background:var(--ink);display:grid;place-content:center;text-align:center;padding:30px;z-index:4}
+#tow{touch-action:none}
+@media(max-width:900px),(max-height:550px){
+ :root{--edge:10px}
+ #brand,#wind,#grid,#pause{height:46px;padding:0 10px;gap:7px;font-size:12px}
+ #brand strong{font-size:13px;letter-spacing:2px}
+ #brand svg,#wind svg{width:24px}
+ #pause{width:46px}
+ #goal{top:calc(var(--top) + 51px);font-size:12px}
+ #side{gap:4px;top:45%}
+ #side .panel{padding:0}
+ #dock{gap:5px}
+ #tools,#stats{padding:4px;gap:1px}
+ #tools button,#stop{width:clamp(51px,7vw,68px);height:52px;font-size:11px;gap:2px;padding:3px}
+ #tools svg,#stop svg{width:22px;height:22px}
+ #stop{height:60px}
+ #centre{height:52px;font-size:9px}
+ #centre svg{width:39px}
+ #gauges{gap:4px 7px;font-size:11px;padding:0 7px}
+ #hint{bottom:calc(var(--bottom) + 65px);font-size:12px}
+ #tray{bottom:calc(var(--bottom) + 114px);max-width:min(630px,100% - 128px);max-height:calc(100dvh - 190px)}
+ small{font-size:11px}
+}
+@media(max-width:700px){
+ #brand time,#grid small,#brand strong{display:none}
+ #brand{width:46px}
+ #wind{left:calc(var(--left) + 51px);transform:none}
+ #systems{gap:5px}
+ #goal{padding:4px 9px}
+ #side{top:40%}
+ #dock{width:calc(100vw - var(--left) - var(--right));max-width:440px}
+ #tools{flex:1;justify-content:space-around}
+ #tools button,#stop{width:13vw;min-width:40px;font-size:10px}
+ #stats{position:absolute;bottom:65px;left:50%;transform:translateX(-50%);padding:1px 7px}
+ #gauges{grid-template-columns:repeat(4,auto);gap:10px}
+ #centre{font-size:0;height:44px;gap:0}
+ #hint{bottom:calc(var(--bottom) + 116px)}
+ #tray{max-width:95vw;bottom:calc(var(--bottom) + 169px);max-height:36vh}
+}
+@media(max-height:450px){
+ #side{display:flex;flex-direction:column;top:calc(var(--top) + 53px);transform:none}
+ #hint{max-width:80vw}
+ #tray{max-height:calc(100dvh - 216px)}
+ #tray button{padding:4px 7px}
+}
+</style>
+<canvas id="game"></canvas><div id="haze"></div><canvas id="marks"></canvas>
+<div id="brand" class="float panel row">
+  <svg viewBox="0 0 36 30" fill="currentColor"><path d="M2 17a16 16 0 0 1 32 0ZM0 19h36v3H0zm5 5h26v2H5zm6 4h14v2H11z"/></svg>
+  <strong>SUNWARD</strong><time>00:00</time>
+</div>
+<button class="float panel" id="goal"></button>
+<button class="float panel" id="wind"></button>
+<div class="float row" id="systems"><button class="panel" id="grid"></button><button class="panel" id="pause" aria-label="Pause and menu"></button></div>
+<div class="float" id="side"><div class="panel"><button id="layers" aria-label="Overlays"></button></div><div class="panel"><button id="in" aria-label="Zoom in"></button><button id="out" aria-label="Zoom out"></button></div></div>
+<button class="panel float" id="hint"></button>
+<div class="panel float" id="tray"></div>
+<div id="dock">
+  <div class="row panel" id="stats"><button id="centre" aria-label="Centre Pioneer"></button><div id="gauges"></div></div>
+  <div class="row panel" id="tools"></div>
+  <button class="panel" id="stop"></button>
+</div>
+<dialog></dialog>
+<div id="load">Preparing the valley…</div>
+<script type="module">
+try {await import('./game.mjs')}
+catch(error){
+  console.error(error)
+  document.querySelector('#load').innerHTML='Sunward needs WebGL 2. Enable hardware acceleration and reload.<br><a href="../">← Experiments</a>'
+}
+</script>
+</html>
