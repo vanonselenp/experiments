@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Mobile viewport correctness: no user zoom, cover the notch, fixed scale. -->
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#182b33">
+  <title>Sunward</title>
+  <style>
+    /* Kill scrolling, zooming, tap-highlight, and text selection.
+       Every game inherits this so the play surface never moves. */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
+      color: #eee;
+      font-family: system-ui, -apple-system, sans-serif;
+      /* Disable browser handling of all panning/zooming gestures. */
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+    :root{--ink:#182b33;--gold:#ffd47c;--water:#83e8da;--cream:#fff0d2}
+    body{background:#0e1d24;color:var(--cream);font:600 13px system-ui;font-variant-numeric:tabular-nums}
+    main{height:100vh;height:100dvh;max-width:min(100%,65dvh,560px);margin:auto;display:flex;flex-direction:column;background:var(--ink)}
+    header,nav,#panel{display:flex;align-items:center;gap:7px}
+    header{justify-content:space-between;padding:max(5px,env(safe-area-inset-top)) 9px 3px}
+    h1{letter-spacing:2px;font-size:14px;color:var(--gold)}
+    small{display:block;font:600 11px system-ui;color:#c5d5d3}
+    header strong{font-size:16px}
+    button{font:inherit;color:inherit;border:0;cursor:pointer;background:#2d434a;min-height:44px;min-width:44px;border-radius:12px;padding:4px 8px}
+    button:active{filter:brightness(1.2)}
+    #help{font-size:19px;border-radius:50%}
+    #ledger{background:none;text-align:left;padding:0 4px}
+    #ledger small{color:var(--water)}
+    #map{position:relative;min-height:0;flex:1;overflow:hidden}
+    canvas{display:block;width:100%;height:100%;cursor:crosshair}
+    #panel{height:62px;padding:4px 10px;background:#233b42}
+    #text{flex:1;line-height:1.28}
+    #text b{display:block;font-size:12px;color:var(--gold);margin-bottom:2px}
+    #act{background:var(--gold);color:var(--ink)}
+    footer{padding:6px 7px max(6px,env(safe-area-inset-bottom))}
+    #tools{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+    #tools button{position:relative;display:grid;place-items:center;padding:3px 0;font-size:11px;height:51px;border-radius:10px}
+    #tools button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+    #tools button.dim{color:#91a4a8}
+    #tools button i{position:absolute;right:5px;top:3px;font:700 10px system-ui;color:var(--gold)}
+    #tools [aria-pressed=true] i{color:var(--ink)}
+    svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+    nav{padding:0 8px 6px}
+    #weather{flex:1;font-size:12px}
+    #wind{font-size:25px;color:var(--gold)}
+    #pause{width:74px}
+    dialog{margin:auto;width:min(94vw,410px);border:0;border-radius:22px;padding:19px;color:var(--cream);background:#20353e;max-height:92dvh;touch-action:pan-y;overscroll-behavior:contain}
+    dialog::backdrop{background:#09191fbe}
+    dialog *{touch-action:pan-y}
+    h2{color:var(--gold);margin-bottom:10px}
+    p{line-height:1.42;font-weight:450;margin:9px 0}
+    p b{color:var(--water)}
+    dialog button{margin:6px 5px 0 0}
+    #resume{background:var(--gold);color:var(--ink)}
+    @media(max-height:710px){
+      header{padding-top:max(0px,env(safe-area-inset-top));padding-bottom:0}
+      nav{padding-bottom:2px}#panel{height:52px}#tools button{height:44px}footer{padding-top:3px}
+      #text{font-size:11px}#text b{margin-bottom:0}#tools{gap:3px}
+    }
+    @media(max-width:360px){body{font-size:12px}h1{font-size:12px;letter-spacing:1px}small{font-size:10px}#tools button{font-size:10px}#tools button i{right:3px}#text{font-size:11px}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <button id="ledger" aria-label="Supply lift orders"><h1>SUNWARD</h1><small id="day"></small></button>
+    <div><strong id="clay"></strong><small>Bricks</small></div>
+    <div><strong id="pop"></strong><small>Residents</small></div>
+    <div><strong id="power"></strong><small>Power</small></div>
+    <button id="help" aria-label="Field guide and settings">?</button>
+  </header>
+  <nav><span id="wind"></span><div id="weather"></div><button id="speed">1×</button><button id="pause">▶ Run</button></nav>
+  <div id="map"><canvas aria-label="Settlement. Drag from the yellow digger to the kiln."></canvas></div>
+  <div id="panel"><div id="text" role="status"></div><button id="act" hidden></button></div>
+  <footer><div id="tools"></div></footer>
+</main>
+<dialog id="modal">
+  <h2>Sunward · Field guide</h2>
+  <div id="stats"></div>
+  <p><b>1 · Fire bricks.</b> With Belt selected, drag from a yellow digger to a kiln or an existing belt. Or tap the two ends. Each load becomes one brick. Three red dots mean a full kiln. Draw from a belt to redirect its output.</p>
+  <p><b>2 · Restore water.</b> Draw Pipe from the lower well to the lift. Pipes cross belts and buildings underground. Wells, lifts, homes and groves also join on touching sides. Each clear well supplies four sites; the lift gets priority.</p>
+  <p><b>3 · Settle.</b> A watered lift grows a garden. Place a watered home within two plots of that garden or a watered grove for two residents. Keep the lift open and send bricks underground to improve your kilns.</p>
+  <p><b>4 · Feed the lower city.</b> After the first shipment, grow dates in watered groves. Run a separate belt from a grove to the lift. Dates ripen every 12 seconds. Tap SUNWARD for orders and automatic dispatch.</p>
+  <p><b>5 · Weather the storm.</b> Every fourth day brings a stronger gale. Diggers scoop buried wells and lifts first, then trapped and loose sand within one plot. Walls divert sand until it spills over. Trees catch sand. Turbines power diggers and kilns; shortages slow the whole line.</p>
+  <p><b>Controls.</b> Inspect a plot for details. Draw walls, or tap to build. Recycle refunds in full, surface first, then pipe. The original machinery stays. Build while paused. Tap the active tool to inspect.</p>
+  <p id="saveInfo"></p>
+  <button id="resume">Back to town</button><button id="restart">New settlement</button>
+</dialog>
+<dialog id="orders">
+  <h2>Supply lift</h2>
+  <div id="manifest"></div>
+  <p>The first five deliveries each raise kiln speed by 10% of its base. Shipments 3 and 5 also add one water slot per well. Auto dispatch keeps 10 bricks for construction.</p>
+  <button id="ship">Send now</button><button id="auto">Auto: off</button><button id="close">Back</button>
+</dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),c=canvas.getContext('2d');
+const {abs,min,max,cos,sin,hypot,PI,floor,round,ceil}=Math;
+const clamp=v=>min(1,max(0,v)),mix=(a,b,t)=>a+(b-a)*t;
+const W=9,H=12,N=W*H,S=44,X=32,sand=new Float64Array(2048),rate=10,dayLength=1000;
+const at=(x,y)=>x+y*W,col=i=>i%W,row=i=>floor(i/W),xy=i=>[(col(i)+.5)*S,(row(i)+.5)*S];
+const around=Array.from({length:N},(_,i)=>Array.from({length:N},(_,j)=>j).filter(j=>max(abs(col(i)-col(j)),abs(row(i)-row(j)))<=1));
+const adj=around.map((list,i)=>list.filter(j=>i!==j&&(col(j)===col(i)||row(j)===row(i))));
+const liftId=at(3,9),well=at(6,7),north=at(2,2),dig=at(5,7),oven=at(2,7);
+const costs={belt:1,pipe:1,digger:5,kiln:8,wind:6,wall:1,grove:4,home:6};
+const names={belt:'Belt',pipe:'Pipe',digger:'Digger',kiln:'Kiln',wind:'Turbine',wall:'Wall',grove:'Grove',home:'Home',look:'Inspect',erase:'Recycle',well:'Well',lift:'Lift',ruin:'Tower',empty:'Dune'};
+const hints={
+  belt:'Drag digger → kiln or grove → lift. Or tap both ends.',
+  pipe:'Drag between water sites. Cross belts freely.',
+  digger:'Clears a 3 × 3 area. Connect its output to a kiln.',
+  kiln:'Fires one brick per load. Needs a belt from a digger.',
+  wind:'Adds 3 power. Storms make turbines spin faster.',
+  wall:'Drag a barrier across the wind. Deep drifts spill over.',
+  grove:'Needs water. Catches sand and supports nearby homes.',
+  home:'Needs water and a garden within two plots.',
+  look:'Tap any structure or dune for details.',
+  erase:'Tap for a full refund. Remove surface before pipe.'
+};
+const icons={
+  belt:'M4 6h16a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3M5 9l3 3-3 3m6-6 3 3-3 3m6-6 3 3-3 3',
+  pipe:'M3 5h9a7 7 0 0 1 7 7v9m-6 0v-9a1 1 0 0 0-1-1H3M3 3v10m8 8h10',
+  digger:'M4 17h11a3 3 0 0 1 0 6H4a3 3 0 0 1 0-6M4 16V9h6v7m0-3 5-10 6 10h-4v2h5',
+  kiln:'M3 22V11a9 9 0 0 1 18 0v11H3m5 0v-7a4 4 0 0 1 8 0v7M8 4V1h8v3',
+  wind:'M12 10L6 1l7 5-1 4 10-2-6 4-4-2-7 8 2-6 5-2 1 12',
+  wall:'M2 5h20v14H2zM2 12h20M8 5v7m8 0v7',
+  grove:'M12 22v-9m0 4-5-5m5 3 5-6M6 17a5 5 0 0 1-2-9A8 8 0 0 1 20 8a5 5 0 0 1-2 9',
+  home:'M2 11 12 2l10 9M5 9v12h14V9M10 21v-7h4v7',
+  look:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 7 7',
+  erase:'M3 14 14 3l8 8-10 10H9zM8 9l9 7m-5 5h10'
+};
+const key='sunward:town:v1';
+let g,net,tool,paused=true,speed=1,acc=0,focus=-1,anchor=-1,gesture=null,note=null,dirty=true,savable=true;
+const time=()=>(g.tick+acc)/rate,day=()=>floor(g.tick/dayLength)+1,phase=()=>g.tick%dayLength;
+const storm=()=>phase()>=640&&phase()<900;
+const turn=(n=day())=>[0,1,-1,0,-1,1][(n-1)%6];
+const gale=(n=day())=>n%4===0;
+const slots=()=>4+Number(g.sent>=3)+Number(g.sent>=5);
+const windDir=()=>storm()?turn():0;
+const cell=(type='empty',fixed=false)=>({type,fixed,pipe:false,next:-1,load:0,fruit:false,work:0,age:0,trap:0});
+const type=i=>g.cells[i]?.type;
+const connected=i=>['well','home','grove','lift'].includes(type(i));
+const clear=i=>g.dust[i]<3;
+const near=(i,j)=>max(abs(col(i)-col(j)),abs(row(i)-row(j)))<=2;
+const order=()=>({cost:12+min(g.sent,8)*5,people:min(12,2+g.sent*2),food:min(12,g.sent*2)});
+function fresh(){
+  g={tick:0,clay:15,sent:0,dates:0,auto:false,fired:0,open:0,spin:0,started:false,first:false,settled:false,
+    cells:Array.from({length:N},()=>cell()),dust:Array.from({length:N},(_,i)=>.15+hash(i)*.42),incoming:0,out:0};
+  for(const [i,t] of [[liftId,'lift'],[well,'well'],[north,'well'],[dig,'digger'],[oven,'kiln'],[at(1,5),'wind'],[at(7,2),'ruin']])g.cells[i]=cell(t,true);
+  g.dust[north]=8;g.dust[well]=4.5;g.dust[liftId]=.15;
+  g.cells[at(3,5)]=cell('wall');
+  tool='belt';paused=true;speed=1;acc=0;anchor=focus=-1;gesture=note=null;
+  sync();
+}
+function save(){
+  try{localStorage.setItem(key,JSON.stringify(g))}catch{savable=false}
+}
+function load(){
+  fresh();
+  try{
+    const data=JSON.parse(localStorage.getItem(key));
+    if(data?.cells?.length===N&&data.dust?.length===N&&Number.isFinite(data.dates)){
+      g=data;tool=!g.started?'belt':'look';sync();
+    }
+  }catch{fresh()}
+}
+// Connected components of the underground water network. Older homes get
+// priority within their class; the lift and established trees drink first.
+function network(){
+  const wet=new Set(),seen=new Set(),green=[],powered=[],groups=[];
+  let supply=0,demand=0,capacity=0;
+  for(let i=0;i<N;i++){
+    if(type(i)==='wind')supply+=3;
+    if(type(i)==='digger'||type(i)==='kiln')demand++;
+    if(seen.has(i)||!connected(i)&&!g.cells[i].pipe)continue;
+    const q=[i],users=[];seen.add(i);let water=0;
+    for(const j of q){
+      if(type(j)==='well'){if(clear(j))water+=slots()}
+      else if(connected(j))users.push(j);
+      for(const k of adj[j])if(!seen.has(k)&&(connected(k)||g.cells[k].pipe)){seen.add(k);q.push(k)}
+    }
+    capacity+=water;
+    if(water){
+      for(const j of q)if(!users.includes(j))wet.add(j);
+      const priority=j=>type(j)==='lift'?0:type(j)==='grove'?1:2;
+      users.sort((a,b)=>priority(a)-priority(b)||g.cells[b].age-g.cells[a].age);
+      for(const j of users.slice(0,water))wet.add(j);
+    }
+    const group={water,used:users.length};
+    for(const j of q)groups[j]=group;
+  }
+  const live=wet.has(liftId)&&clear(liftId);
+  for(const j of wet)if((type(j)==='grove'||j===liftId)&&g.cells[j].age>=6)green.push(j);
+  for(const j of wet)if(type(j)==='home'&&green.some(k=>near(j,k)))powered.push(j);
+  const power=supply*(storm()?1.8:1);
+  return {wet,green,homes:powered,groups,capacity,live,pop:live?powered.length*2:0,power,demand,drive:min(storm()?1.6:1,power/max(1,demand))};
+}
+function sync(){net=network();dirty=true}
+// Transport one tenth of a second of wind. All transfers read the same
+// snapshot. A blocked face sends drift sideways and keeps the balance.
+function drift(){
+  const delta=new Float64Array(N),dir=windDir(),force=storm()?(gale()?.78:.42):.095;
+  function feed(i,amount){delta[i]+=amount;g.incoming+=amount}
+  for(let x=0;x<W;x++)feed(x,force*(dir?.65:1)*(.83+.25*sin(x*2+g.tick/rate*.25))/rate);
+  if(dir)for(let y=0;y<H;y++)feed(at(dir>0?0:W-1,y),force*.42/rate);
+  for(let i=0;i<N;i++){
+    const h=g.dust[i],b=g.cells[i],x=col(i),y=row(i);
+    if(!h)continue;
+    const pocket=b.type==='well'||b.type==='lift';
+    let loose=pocket?max(0,h-6):h;
+    if(net.green.includes(i)){
+      const caught=min(loose*.04,max(0,9-b.trap));
+      b.trap+=caught;delta[i]-=caught;loose-=caught;
+    }
+    function send(dx,dy,q){
+      const u=x+dx,v=y+dy;
+      if(u<0||u>=W||v>=H){delta[i]-=q;g.out+=q;return}
+      const j=at(u,v);
+      if(type(j)==='wall'||type(j)==='ruin'){
+        const leak=clamp((h-5)/3);
+        for(const sign of [-1,1]){
+          const k=at(x+dy*sign,y);
+          if(dy&&col(k)===x+sign&&type(k)!=='wall'&&type(k)!=='ruin'){
+            const side=q*(1-leak)*.23;delta[i]-=side;delta[k]+=side;
+          }
+        }
+        q*=leak;
+      }
+      delta[i]-=q;delta[j]+=q;
+    }
+    const flux=loose*(storm()?.058:.034);
+    send(0,1,flux*(dir?.6:1));
+    if(dir)send(dir,0,flux*.4);
+  }
+  for(let i=0;i<N;i++)g.dust[i]+=delta[i];
+}
+function source(i){
+  const candidates=around[i].filter(j=>g.dust[j]>=1||g.cells[j].trap>=1);
+  const score=j=>max(g.dust[j],g.cells[j].trap)+(['well','lift'].includes(type(j))?20:0);
+  return candidates.sort((a,b)=>score(b)-score(a))[0];
+}
+function step(){
+  drift();net=network();
+  const drive=net.drive/rate;
+  g.spin+=(storm()?5:2)/rate;
+  g.open=clamp(g.open+(net.live?1:-1)/rate);
+  if(net.live)g.first=true;
+  if(net.pop)g.settled=true;
+  const ready=[];
+  for(let i=0;i<N;i++){
+    const b=g.cells[i];
+    if(net.wet.has(i))b.age=min(24,b.age+1/rate);
+    if(b.type==='kiln'&&b.load){
+      b.work+=drive*(1+min(5,g.sent)*.1)/4.6;
+      if(b.work>=1){b.load--;b.work=0;g.clay++;g.fired++}
+    }
+    if(b.type==='digger'&&b.next>=0&&!b.load){
+      const j=source(i);
+      if(j!==undefined){
+        b.work+=drive/2.7;
+        if(b.work>=1){
+          if(g.dust[j]>=1)g.dust[j]--;else g.cells[j].trap--;
+          b.load=1;b.work=0;
+        }
+      }
+    }
+    if(b.type==='grove'&&net.green.includes(i)&&!b.load){
+      b.work+=1/(rate*12);
+      if(b.work>=1){b.load=1;b.fruit=true;b.work=0}
+    }
+    if(['belt','digger','grove'].includes(b.type)&&b.load&&b.next>=0){
+      b.work=min(1,b.work+1/rate/.72);
+      if(b.work>=1)ready.push(i);
+    }
+  }
+  // Each packet moves at most once per step. Alternate merge priority.
+  if(floor(g.tick/7)%2)ready.reverse();
+  for(const i of ready){
+    const b=g.cells[i],j=g.cells[b.next];
+    if(j.type==='lift'&&b.fruit&&net.live&&g.dates<24)g.dates++;
+    else if((j.type==='kiln'&&!b.fruit&&j.load<3)||(j.type==='belt'&&!j.load)){
+      j.load++;j.fruit=b.fruit;
+    }else continue;
+    b.load=0;b.work=0;b.fruit=false;
+  }
+  g.tick++;
+  if(g.auto&&canShip(10))dispatch();
+}
+// Drag previews are transactions: either the entire path fits or nothing changes.
+function path(a,b,mode){
+  const q=[a],prev=new Map([[a,-1]]);
+  for(const i of q){
+    if(i===b){
+      const p=[];for(let k=i;k!==-1;k=prev.get(k))p.unshift(k);
+      return p;
+    }
+    const dist=j=>abs(col(j)-col(b))+abs(row(j)-row(b));
+    const rank=j=>dist(j)+(mode==='pipe'&&!connected(j)&&type(j)!=='empty'?2:0);
+    for(const j of [...adj[i]].sort((u,v)=>rank(u)-rank(v))){
+      if(prev.has(j)||type(j)==='ruin')continue;
+      if(j!==b&&mode!=='pipe'&&type(j)!=='empty'&&!(mode==='wall'&&type(j)==='wall'))continue;
+      q.push(j);prev.set(j,i);
+    }
+  }
+  return [];
+}
+function plan(a,b,mode){
+  const p=path(a,b,mode);
+  if(!p.length)return {error:'No clear route. Recycle a plot or try another end.'};
+  if(mode==='belt'){
+    if(!['digger','belt','grove'].includes(type(a)))return {error:'Start on a digger, grove or belt.'};
+    if(!['kiln','belt','empty','lift'].includes(type(b)))return {error:'Finish on a kiln, lift, belt or open ground.'};
+    const seen=new Set(p.slice(0,-1));
+    let end=b;
+    for(let j=b;j!==-1;j=g.cells[j].next){
+      if(seen.has(j))return {error:'That would loop back. Aim for a kiln.'};
+      seen.add(j);end=j;
+    }
+    const upstream=new Set([a,end]),goods=new Set();
+    for(const j of upstream){
+      const src=g.cells[j];
+      if(['grove','lift'].includes(src.type))goods.add('dates');
+      if(['digger','kiln'].includes(src.type))goods.add('sand');
+      if(src.load)goods.add(src.fruit?'dates':'sand');
+      for(const k of adj[j])if(g.cells[k].next===j)upstream.add(k);
+    }
+    if(goods.size>1)return {error:'Keep loads separate: sand → kiln, dates → lift.'};
+  }
+  const parts=p.filter(i=>mode==='pipe'?!connected(i)&&!g.cells[i].pipe:type(i)==='empty');
+  if(mode==='wall'&&p.some(i=>!['empty','wall'].includes(type(i))))return {error:'Walls need open ground.'};
+  return {p,parts,cost:parts.length*costs[mode]};
+}
+function message(title,body,ms=3500){
+  note={title,body,until:performance.now()+ms};dirty=true;ui();
+}
+function select(id){
+  tool=id;anchor=focus=-1;note=gesture=null;dirty=true;ui();
+}
+function put(i,t){
+  const pipe=g.cells[i].pipe;
+  g.cells[i]=cell(t);g.cells[i].pipe=pipe;
+}
+function recycle(i){
+  const b=g.cells[i];
+  if(b.type!=='empty'&&!b.fixed){
+    for(const j of adj[i])if(g.cells[j].next===i)g.cells[j].next=-1;
+    g.dust[i]+=(b.fruit?0:b.load)+b.trap;g.clay+=costs[b.type];put(i,'empty');
+  }else if(b.pipe){b.pipe=false;g.clay++}
+  else return message('Nothing to recycle',b.fixed?'Original structures stay in place.':'Tap a structure, wall or pipe.');
+  sync();save();ui();
+}
+function build(a,b){
+  if(tool==='look'){focus=b;note=null;dirty=true;ui();return}
+  if(tool==='erase')return recycle(b);
+  let cost=costs[tool];
+  if(['belt','pipe','wall'].includes(tool)){
+    if(a===b&&anchor<0&&((tool==='belt'&&['belt','digger','grove'].includes(type(a)))||
+        (tool==='pipe'&&(connected(a)||g.cells[a].pipe)))){
+      anchor=a;dirty=true;note=null;ui();return;
+    }
+    anchor=-1;
+    const r=plan(a,b,tool);
+    if(r.error)return message('Route blocked',r.error);
+    cost=r.cost;
+    if(cost>g.clay)return message('Need more bricks',`Route costs ${cost}. Shorten it or recycle unused parts.`);
+    for(const j of r.parts)if(tool==='pipe')g.cells[j].pipe=true;else put(j,tool);
+    if(tool==='belt'){
+      for(let k=0;k<r.p.length-1;k++)g.cells[r.p[k]].next=r.p[k+1];
+      if(!g.started&&r.p.length>1){g.started=true;paused=false}
+    }
+  }else{
+    if(type(b)!=='empty')return message('Occupied plot','Choose an open plot or recycle first.');
+    if(cost>g.clay)return message('Need more bricks',`${names[tool]} costs ${cost}. Recycle for a full refund.`);
+    put(b,tool);
+  }
+  g.clay-=cost;sync();save();
+  if(tool==='digger'||tool==='grove'){select('belt');anchor=b}
+  else if(tool!=='wall')select('look');
+  note=null;dirty=true;ui();
+}
+function locationOf(e){
+  const r=canvas.getBoundingClientRect();
+  return at(min(W-1,max(0,floor((e.clientX-r.left)*W/r.width))),min(H-1,max(0,floor((e.clientY-r.top)*H/r.height))));
+}
+canvas.onpointerdown=e=>{
+  if(gesture||e.button!==0)return;
+  canvas.setPointerCapture(e.pointerId);
+  const i=locationOf(e);
+  gesture={id:e.pointerId,a:anchor>=0?anchor:i,b:i};note=null;dirty=true;
+};
+canvas.onpointermove=e=>{
+  if(gesture?.id!==e.pointerId)return;
+  gesture.b=locationOf(e);dirty=true;
+};
+canvas.onpointerup=e=>{
+  if(gesture?.id!==e.pointerId)return;
+  const {a}=gesture;gesture=null;dirty=true;
+  const r=canvas.getBoundingClientRect();
+  if(e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom)build(a,locationOf(e));
+};
+canvas.onlostpointercapture=canvas.onpointercancel=e=>{
+  if(gesture?.id===e.pointerId){gesture=null;dirty=true;ui()}
+};
+for(const event of ['touchstart','touchmove','touchend','touchcancel'])
+  canvas.addEventListener(event,e=>e.preventDefault(),{passive:false});
+for(const id in icons){
+  const b=document.createElement('button');b.id=id;
+  b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${icons[id]}"/></svg>${names[id]}<i>${costs[id]||''}</i>`;
+  b.onclick=()=>select(tool===id?'look':id);$('tools').append(b);
+}
+function linked(i){
+  for(let j=i;j>=0;j=g.cells[j].next)if(type(j)==='kiln'||type(j)==='lift')return true;
+  return false;
+}
+function inspect(i){
+  const b=g.cells[i],t=b.type,d=ceil(g.dust[i]*100/3);
+  const title=names[t]+(b.pipe?' · Pipe':'');
+  if(t==='digger'||t==='belt'){
+    const status=!linked(i)?'Broken line. Extend with Belt to a kiln or lift.':
+      b.load&&b.work>=1?b.fruit?'Waiting for space at the lift.':'Backed up. Split work between more kilns.':
+      t==='belt'?b.load?b.fruit?'Moving dates':'Moving sand':'Waiting for cargo':
+      b.load?'Sending sand':source(i)===undefined?'Waiting for a drift within one plot.':`Scooping · ${floor(b.work*100)}%`;
+    return [title,status];
+  }
+  if(t==='kiln')return [title+` · ${b.load}/3 loads`,b.load===3?'Full. Redirect a belt to another kiln.':b.load?`Firing ${floor(b.work*100)}% · ${g.fired} bricks made across town`:'Waiting for a belt delivery.'];
+  if(t==='wind')return [title,`Generating ${storm()?'5.4':'3'} power. Diggers and kilns each need 1.`];
+  if(t==='ruin')return [title,'The old tower diverts drifting sand.'];
+  if(t==='well'||t==='lift'){
+    const status=!clear(i)?'Buried! Put a connected digger beside it.':
+      t==='well'?`Clear · ${net.groups[i].used}/${net.groups[i].water} water used`:
+        net.live?'Clear · water online':'Clear · connect a pipe to a working well';
+    return [title+` · ${d}% of rim`,status];
+  }
+  if(connected(i)||b.pipe){
+    const group=net.groups[i],water=`${group.used}/${group.water} water`;
+    return [title+' · '+water,!net.wet.has(i)?group.water?'At capacity. Connect another well.':'No supply. Connect a clear well.':
+      t==='home'?net.homes.includes(i)?net.live?'Two people live here.':'Sheltering below. Restore the lift.':'Needs a grown tree within two plots.':
+      t==='grove'?`${b.load?'Dates ready':`Fruit ${floor(b.work*100)}%`} · ${b.trap.toFixed(1)} sand caught`:'Water flowing.'];
+  }
+  return [title,`${g.dust[i].toFixed(1)} loads of sand · ${t==='wall'?'Deflects wind until sand spills over.':'Open for building.'}`];
+}
+function goal(){
+  const o=order();
+  if(!g.started)return ['01 · Start a production line','Drag the yellow digger to the kiln.',tool==='belt'?'':'Belt','belt'];
+  const broken=g.cells.findIndex((b,i)=>b.type==='digger'&&!linked(i));
+  if(broken>=0)return ['Connect the digger','Draw a belt to a kiln or a working belt.','Belt','belt'];
+  if(!net.groups[liftId].water&&!g.first&&net.groups[liftId]!==net.groups[well]&&clear(liftId))
+    return ['02 · Bring water home','Drag Pipe from the lower well to the lift.','Pipe','pipe'];
+  if(!clear(liftId)||!net.live){
+    const target=!clear(liftId)?liftId:well;
+    if(clear(target)&&!net.live)return ['Restore water','Run a pipe from a clear well to the lift.','Pipe','pipe'];
+    if(around[target].some(i=>type(i)==='digger'))return [`Clearing the ${names[type(target)].toLowerCase()} · ${floor(g.dust[target]*100/3)}%`,'Below 100% restores service. Check for backed-up belts.'];
+    return [`${names[type(target)]} buried`,'Place a digger beside it and route to a kiln.','Digger','digger'];
+  }
+  if(!net.green.length)return ['Water restored','The first tree is growing beside the lift.'];
+  if(!g.settled)return ['03 · Welcome a family','Place a home next to the lift. It shares water.','Home','home'];
+  if(net.demand>net.power)return ['Power shortage','A turbine will speed up every line.','Turbine','wind'];
+  const trees=g.cells.map((b,i)=>i).filter(i=>type(i)==='grove');
+  if(g.dates<o.food){
+    if(!trees.length)return ['Grow dates for the next lift','Plant a grove beside a water line.','Grove','grove'];
+    if(!trees.some(i=>linked(i)))return ['Bring dates to the lift','Draw a separate belt from the grove to the lift.','Belt','belt'];
+    if(!trees.some(i=>linked(i)&&net.wet.has(i)))return ['Grove needs water','Connect the grove to a clear well with spare water.','Pipe','pipe'];
+  }
+  if(net.pop<o.people){
+    if(net.capacity<o.people/2+1+max(1,trees.filter(i=>net.wet.has(i)).length)){
+      const dry=!clear(north)?north:!clear(well)?well:-1;
+      if(dry>=0){
+        if(around[dry].some(i=>type(i)==='digger'))return ['Excavating the well','Keep the kilns moving. Link both wells with pipe.','Pipe','pipe'];
+        return [`Reclaim the ${dry===north?'northern':'lower'} well`,'Put a digger beside it and route sand to a kiln.','Digger','digger'];
+      }
+      return ['Water at capacity','Recycle a spare grove to supply more homes.','Recycle','erase'];
+    }
+    if(net.groups[liftId].water<net.capacity&&net.groups[liftId].water<=net.groups[liftId].used)return ['Pool both wells','Connect the two water lines with Pipe.','Pipe','pipe'];
+    return [`${o.people} residents needed`,'Build watered homes near trees, or grow a new grove.','Home','home'];
+  }
+  const ready=canShip();
+  const tip=g.clay>=o.cost&&g.dates<o.food?'Waiting for dates. Add a watered grove and belt.':
+    g.cells.some(b=>b.type==='kiln'&&b.load===3)?'Kiln full. Redirect a belt to another kiln.':'Tap SUNWARD for orders and auto dispatch.';
+  return [`Lift ${g.sent+1} · ${g.clay}/${o.cost} bricks${o.food?` · ${g.dates}/${o.food} dates`:''}`,ready?'Send supplies below to help rebuild.':tip,ready?'Send':'','send'];
+}
+function canShip(reserve=0){
+  const o=order();
+  return net.live&&net.pop>=o.people&&g.clay>=o.cost+reserve&&g.dates>=o.food;
+}
+function dispatch(){
+  if(!canShip())return;
+  const o=order();g.clay-=o.cost;g.dates-=o.food;g.sent++;sync();save();
+  const bonus=g.sent===3||g.sent===5?`Kilns +10% · Wells now supply ${slots()} sites each.`:
+    g.sent<=5?'All kilns gained 10% of base speed.':'Supplies delivered to the lower city.';
+  message(`Shipment ${g.sent} delivered`,bonus,4000);
+}
+function text(id,value){if($(id).textContent!==String(value))$(id).textContent=value}
+let action='';
+function ui(){
+  text('day',`Day ${day()} · ↑ ${g.sent} ›`);text('clay',g.clay);text('pop',net.pop);
+  text('power',`${net.demand}/${+net.power.toFixed(1)}`);
+  $('power').style.color=net.power<net.demand?'#ff936f':'#83e8da';
+  const arrow=d=>['↙','↓','↘'][d+1];
+  text('wind',arrow(windDir()));
+  const sec=ceil(((storm()?900:phase()<640?640:1640)-phase())/rate);
+  const forecast=day()+Number(phase()>=900),next=turn(forecast),kind=gale(forecast)?'Gale':'Storm';
+  text('weather',storm()?`${kind} · ${sec}s left`:`${kind} ${next?arrow(next)+' ':''}in ${sec}s`);
+  text('pause',paused?'▶ Run':'Ⅱ Pause');text('speed',speed+'×');
+  for(const id in icons){
+    $(id).setAttribute('aria-pressed',String(id===tool));$(id).classList.toggle('dim',costs[id]>g.clay&&tool!==id);
+  }
+  if(note&&performance.now()>note.until)note=null;
+  let info=goal();
+  if(tool!=='look'&&(g.started||tool!=='belt'))info=[names[tool]+(costs[tool]?` · ${costs[tool]} brick${costs[tool]===1?'':'s'}`:''),hints[tool],'Done','look'];
+  if(focus!==-1)info=[...inspect(focus),'Done','look'];
+  if(anchor!==-1)info=['Choose destination',tool==='belt'?type(anchor)==='grove'?'Tap the lift to deliver dates.':'Tap a kiln, belt or open plot.':'Tap where the pipe should end.','Cancel','look'];
+  if(note&&!gesture&&anchor<0)info=[note.title,note.body,'OK','look'];
+  if(gesture&&['belt','pipe','wall'].includes(tool)&&gesture.a!==gesture.b){
+    const r=plan(gesture.a,gesture.b,tool);
+    info=[names[tool],r.error||`Release to build · ${r.cost} bricks`];
+  }
+  const html=`<b>${info[0]}</b>${info[1]}`;
+  if($('text').innerHTML!==html)$('text').innerHTML=html;
+  $('act').hidden=!info[2];action=info[3];text('act',info[2]||'');
+}
+$('act').onclick=()=>action==='send'?dispatch():select(action||'look');
+$('pause').onclick=()=>{paused=!paused;ui();save()};
+$('speed').onclick=()=>{speed=speed===1?3:1;ui()};
+function manifest(){
+  const o=order();
+  $('manifest').innerHTML=`<p><b>Order ${g.sent+1}</b> · ${net.live?'Lift online':'Restore lift water and access'}</p>
+    <p>${net.pop} / ${o.people} residents<br>${g.clay} / ${o.cost} bricks<br>${g.dates} / ${o.food} baskets of dates</p>
+    <p>Route a watered grove to the lift by belt for dates. The lift holds 24 baskets.</p>
+    <p>Wells: ${slots()} sites each · Kilns: ${100+min(5,g.sent)*10}%</p>`;
+  $('ship').hidden=!canShip();text('auto',`Auto: ${g.auto?'on':'off'}`);
+}
+$('ledger').onclick=()=>{manifest();$('orders').showModal()};
+$('auto').onclick=()=>{g.auto=!g.auto;save();manifest()};
+$('ship').onclick=()=>{dispatch();$('orders').close()};
+$('close').onclick=()=>$('orders').close();
+$('help').onclick=()=>{
+  const o=order();
+  $('stats').textContent=`Day ${day()} · ${g.fired} bricks made · ${g.sent} lifts sent. Next: ${o.people} residents, ${o.cost} bricks and ${o.food} dates.`;
+  $('saveInfo').textContent=savable?'Autosaved on this device. Time stops while away.':'Storage unavailable. Keep this tab open.';
+  $('restart').textContent='New settlement';$('modal').showModal();
+};
+$('resume').onclick=()=>$('modal').close();
+$('restart').onclick=()=>{
+  if($('restart').textContent==='New settlement'){$('restart').textContent='Confirm restart';return}
+  fresh();save();$('modal').close();ui();
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){paused=true;gesture=null;save();ui()}});
+window.addEventListener('pagehide',save);
+function poly(color,...p){
+  c.fillStyle=color;c.beginPath();c.moveTo(p[0],p[1]);
+  for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
+  c.closePath();c.fill();
+}
+function oval(x,y,r,color){
+  c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,r*.62,0,0,2*PI);c.fill();
+}
+const hash=i=>abs(sin(i*83.71)*17367)%1;
+function terrain(){
+  c.fillStyle='#ed9960';c.fillRect(-1,-1,34,66);
+  let prev;
+  for(let y=-4;y<70;y+=2){
+    const row=[];
+    for(let x=-4;x<38;x+=2){
+      const i=min(63,max(0,y))*X+min(31,max(0,x)),h=sand[i];
+      const a=x+hash(i)*1.3,b=y+hash(i+5)*1.1;
+      const z=1.1*sin(b*.42+a*.27+sin(a*.36))+.6*sin(a*.46-b*.23)+min(h,3)*1.1;
+      const p=[a,b-z*.49,z,h],j=row.length;row.push(p);
+      if(!prev||!j)continue;
+      function face(A,B,D){
+        const light=(B[2]-A[2])*.58+(D[2]-B[2])*.33;
+        const k=min(1.5,max(-1.7,light)),dust=min(1,(A[3]+B[3]+D[3])/5);
+        const color=`rgb(${235+25*k+13*dust},${146+34*k+26*dust},${91+19*k+17*dust})`;
+        poly(color,A[0],A[1],B[0],B[1],D[0],D[1]);
+        c.strokeStyle=color;c.lineWidth=.055;c.stroke();
+      }
+      face(prev[j-1],prev[j],p);face(prev[j-1],row[j-1],p);
+    }
+    prev=row;
+  }
+}
+function ruin(){
+  c.save();c.translate(21.5,16.5);
+  poly('#65385288',-2,-1,1,1,-8,6,-10,6.5,-7,4,-11,5);
+  for(let i=0;i<22;i++){
+    const x=hash(i)*9-5,y=hash(i+44)*3-1,r=.12+hash(i+1)*.45;
+    oval(x-.4,y+.3,r,'#81475188');oval(x,y,r,'#cf7960');oval(x+.1,y-.15,r*.8,'#ffc98c');
+  }
+  c.transform(1,0,-.18,1,0,0);
+  poly('#934e48',-2,0,-1.7,-6,1.7,-6,2,0,0,1);
+  poly('#d38360',-1,-5,1.6,-6,2,0,0,1);
+  poly('#ffd59a',.5,-5.3,1.8,-6,2,0,.6,.72);
+  for(const x of [-1.6,-.45,.76]){
+    const y=x===-.45?-7:-8;
+    poly('#b56754',x,0,x,y,x+.46,y,x+.56,0);
+    poly('#ffe1a6',x+.34,0,x+.34,y,x+.64,y-.15,x+.69,0);
+    poly('#673848',x+.1,-4,x+.1,-5,x+.34,-5,x+.34,-4);
+  }
+  poly('#ffe5ae',-1.75,-7.7,-1.6,-8.2,.2,-7.95,.1,-7.5);
+  poly('#9e5650',-2,-5.8,0,-5.15,2,-5.9,2,-5.4,0,-4.7,-2,-5.3);
+  poly('#633a40',-.68,.67,-.6,-1.32,-.23,-1.68,.15,-1.35,.22,.83);
+  c.restore();
+}
+function lift(depth){
+  c.save();c.translate(15.5,46.5);
+  for(let i=0;i<24;i++){
+    const a=i*PI/12,b=a+.245;
+    const h=sand[(46+round(3*sin(a)))*X+15+round(3*cos(a))];
+    const r=4.7-min(2.3,h*1.8);
+    poly(i%2?'#ca9175':'#d9a181',2*cos(a),1.3*sin(a),r*cos(a),r*.65*sin(a),r*cos(b),r*.65*sin(b),2*cos(b),1.3*sin(b));
+  }
+  oval(-1,.5,3.1,'#61384e88');
+  for(const [y,r,col] of [[0,2.9,'#694751'],[-.25,2.85,'#b58175'],[-.55,2.8,'#ffae33'],[-.85,2.75,'#e8b896'],[-1.1,2.67,'#fff1cc'],[-1.1,2.22,'#9a7166'],[-1.14,2.08,'#ffdbac']])oval(0,y,r,col);
+  poly('#b98267',-.07,-2.42,.07,-2.42,.07,.13,-.07,.13);
+  oval(0,-1.1,.43,'#604855');oval(0,-1.15,.29,depth>=1?'#ff702d':'#72f4eb');
+  if(g.open){
+    c.save();c.translate(0,-1.1);c.scale(g.open,1);
+    oval(0,0,2.04,'#463644');oval(0,.3,1.4,'#826057');
+    for(let i=0;i<4;i++)box(-.85,.1+.24*i,1.7,.11,'#ffdd91');
+    c.restore();
+  }
+  c.save();c.beginPath();c.rect(-3.2,1.85-min(1,depth)*4.8,6.4,5);c.clip();
+  oval(0,-.36,3.12,'#efab6d');oval(.2,-.68,2.75,'#ffca82');c.restore();
+  c.restore();
+}
+function line(color,w,...points){
+  c.beginPath();c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';
+  for(const [x,y] of points)c.lineTo(x,y);
+  c.stroke();
+}
+function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+function turbine(active=true){
+  c.save();c.translate(46,293);
+  poly('#67395566',-6,0,-47,31,-45,34,7,1);
+  oval(0,0,12,'#ac7364');oval(0,-3,11,'#ffe0a7');
+  poly('#fff4cf',-5,-4,-2,-72,2,-72,5,-4);
+  poly('#bc8171',-5,-4,-2,-72,0,-72,0,-4);
+  box(-4,-24,8,6,'#e89440');
+  c.translate(0,-72);c.rotate(active?g.spin+acc*(storm()?.5:.2):.28);
+  for(let k=0;k<3;k++){
+    poly('#fff6d6',0,0,-5,-13,1,-42,3,-13);
+    poly('#c68e7e',0,0,-5,-13,1,-42,-1,-13);
+    c.rotate(2*PI/3);
+  }
+  oval(0,0,6,'#795151');oval(1,-2,5,'#ffbc3b');c.restore();
+}
+function bush(x,y,k){
+  c.save();c.translate(x,y);c.scale(k,k);
+  oval(-3,2,10,'#64364866');
+  for(let j=0;j<7;j++){
+    const a=j*2.4;
+    poly(['#487246','#79923c','#c1c93b'][j%3],-3,0,cos(a)*11,-9+sin(a)*8,3,0);
+  }
+  c.restore();
+}
+function tree(x,y,size){
+  c.save();c.translate(x,y);c.scale(size,size);
+  oval(-30,9,52,'#5e38464d');
+  poly('#653532',-15,4,-5,-17,-9,-62,6,-68,5,-15,14,4,0,1);
+  poly('#cc7841',0,-1,1,-36,6,-57,5,-15,14,4);
+  for(const sign of [-1,1])line('#74412b',6,[0,-24],[sign*23,-44],[sign*33,-68]);
+  const colors=['#366444','#4e742d','#768e2a','#9fae27','#c4ca34','#eedb49'];
+  for(let i=0;i<75;i++){
+    const a=i*2.4,r=61*Math.sqrt(hash(i+10));
+    const x=r*cos(a),y=-72+r*sin(a)*.54;
+    const shade=floor(clamp(.35+x/270-(y+72)/115+hash(i)*.24)*4);
+    const w=14+hash(i+21)*13;
+    poly(colors[shade],x-w,y,x-w*.55,y-12,x+w*.8,y-6,x+w,y+4,x,y+14);
+    poly(colors[shade+1],x-w*.55,y-12,x+w*.4,y-17,x+w*.8,y-6,x,y+4);
+  }
+  c.restore();
+}
+function person(x,y,i,walking,crew=false){
+  const bob=walking?sin(time()*13+i):sin(time()*2+i)*.24;
+  oval(x-3,y+1,6,'#68404c88');
+  c.save();c.translate(x,y);
+  for(const side of [-1,1])line('#433646',2,[side*1.6,-5],[side*(2+bob*1.6),0]);
+  c.translate(0,-abs(bob));
+  const coat=crew?'#ffae1c':['#d84432','#426897','#fff4c2','#308b8c','#b85439','#705189'][i%6];
+  line(coat,3,[-5,-6-bob*2],[0,-12],[5,-6+bob*2]);
+  box(-3.5,-13,7,9,coat);
+  oval(0,-14,4,'#673d34');oval(0,-16,4.4,crew?'#ffcb29':'#fff2c9');
+  if(crew){box(-4,-9,8,2,'#fff5bb');line('#62424a',2,[6,-15],[8,0]);box(5,-3,7,4,'#53606b')}
+  c.restore();
+}
+function house(x,y,k){
+  c.save();c.translate(x,y);c.scale(k,k);
+  oval(-9,3,28,'#6d405455');box(-20,-26,40,28,'#c6835f');box(-9,-26,29,28,'#ffdfab');
+  oval(0,-26,20,'#fff0ca');oval(0,-27,15,'#f8c991');
+  box(-5,-12,10,15,'#68424a');oval(0,-12,5,'#68424a');
+  box(10,-14,6,6,net.live?'#ffe551':'#935746');
+  c.restore();
+}
+const bg=document.createElement('canvas');
+function resize(){
+  const dpr=min(3,devicePixelRatio||1);
+  bg.width=canvas.width=round(canvas.clientWidth*dpr);
+  bg.height=canvas.height=round(canvas.clientHeight*dpr);
+  c.setTransform(canvas.width/(W*S),0,0,canvas.height/(H*S),0,0);
+  c.save();c.scale(W*S/32,H*S/47);terrain();c.restore();
+  for(let i=0;i<75;i++){
+    const x=hash(i)*396,y=hash(i+22)*528;
+    for(let j=0;j<3;j++){
+      const a=x+hash(i*j+4)*12,b=y+hash(i+j)*7,r=.8+hash(i+j)*2.3;
+      oval(a-2,b+1,r,'#73404a50');oval(a,b,r,'#ffd29499');
+    }
+  }
+  bg.getContext('2d').drawImage(canvas,0,0);
+  gesture=null;dirty=true;
+}
+window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',resize);
+function label(x,y,txt,color='#fff1ce',bg='#182b33ef'){
+  c.save();c.font='bold 12px system-ui';c.textAlign='center';
+  const w=c.measureText(txt).width+14;x=max(w/2+2,min(394-w/2,x));
+  c.fillStyle=bg;c.beginPath();c.roundRect(x-w/2,y-11,w,22,8);c.fill();
+  c.fillStyle=color;c.fillText(txt,x,y+4);c.restore();
+}
+function tile(i,color,width=2){
+  const [x,y]=xy(i);c.strokeStyle=color;c.lineWidth=width;c.beginPath();
+  c.roundRect(x-20,y-20,40,40,7);c.stroke();
+}
+function ghost(p,color){
+  c.save();c.setLineDash([6,6]);c.lineDashOffset=-time()*20;
+  line('#47334877',6,...p.map(xy));line(color,3,...p.map(xy));c.restore();
+  for(let k=1;k<p.length;k++){
+    const [x,y]=xy(p[k]),[u,v]=xy(p[k-1]);
+    c.save();c.translate((x+u)/2,(y+v)/2);c.rotate(Math.atan2(y-v,x-u));
+    poly(color,-5,-6,6,0,-5,6);c.restore();
+  }
+}
+function dune(i){
+  const h=g.dust[i],b=g.cells[i],size=clamp((h-.35)/4);
+  if(size<=0)return;
+  const [x,y]=xy(i);
+  c.save();c.translate(x,y+8);c.globalAlpha=.18+size*.69;
+  const w=14+size*16,z=4+size*23;
+  poly('#b26149',-w-8,3,4,-z,w,4,-4,9);
+  poly('#ffd88e',4,-z,w,4,-5,8,1,-z*.48);
+  if(b.type==='empty'&&size>.5)line('#ffe29f',1.3,[-w,0],[4,-z],[w,4]);
+  c.restore();
+}
+function pipes(){
+  for(let i=0;i<N;i++){
+    if(!connected(i)&&!g.cells[i].pipe)continue;
+    const p=xy(i),water=net.wet.has(i);
+    for(const j of adj[i]){
+      if(j<i||(!connected(j)&&!g.cells[j].pipe))continue;
+      const q=xy(j);
+      line('#7e5147',12,p,q);line('#ffdfaf',9,p,q);
+      const flow=water&&net.wet.has(j);
+      line(flow?'#2bdcde':'#876550',5,p,q);
+      if(flow){
+        const f=(time()*.8+i*.2)%1;
+        oval(mix(p[0],q[0],f),mix(p[1],q[1],f),2.3,'#d5ffff');
+      }
+    }
+    if(g.cells[i].pipe){
+      oval(...p,8,'#ffdbab');oval(...p,5,water?'#26bac4':'#885346');
+    }
+  }
+}
+function roads(){
+  for(let i=0;i<N;i++){
+    const b=g.cells[i];
+    if(b.next<0)continue;
+    const [x,y]=xy(i),[u,v]=xy(b.next);
+    c.save();c.translate(x,y);c.rotate(Math.atan2(v-y,u-x));
+    box(-3,-9,50,20,'#704c45');box(-3,-10,50,18,'#e8b076');box(-2,-8,48,14,'#37505a');
+    for(let k=0;k<3;k++){
+      const pos=(k*14+time()*14)%42;
+      line('#9aafb0',2,[pos,-6],[pos,4]);
+    }
+    line('#ffdc83',2,[17,-5],[22,-1],[17,3]);c.restore();
+  }
+  for(let i=0;i<N;i++){
+    const b=g.cells[i];
+    if(b.next<0||!b.load)continue;
+    const [x,y]=xy(i),[u,v]=xy(b.next),f=clamp(b.work+acc/rate/.72)*.9;
+    c.save();c.translate(mix(x,u,f),mix(y,v,f));
+    box(-7,-8,14,12,'#8c4d32');box(-6,-8,12,9,'#f1aa4b');
+    poly('#ffdf88',-6,-8,0,-12,6,-8,1,-5);
+    if(b.fruit){oval(-3,-8,4,'#75ae3e');oval(2,-10,4,'#cc4a32');oval(4,-7,4,'#87bc40')}
+    c.restore();
+  }
+}
+function digger(i,b){
+  const target=source(i);
+  c.save();
+  const sign=target===undefined?1:col(target)<col(i)?-1:1;
+  c.scale(sign,1);
+  const reach=b.next>=0&&!b.load?sin(clamp(b.work+acc/rate/2.7)*PI):0;
+  oval(-3,7,22,'#67384678');
+  line('#283644',10,[-12,6],[10,6]);
+  for(let k=-12;k<=11;k+=6)oval(k,6,2.5,'#b98a6c');
+  box(-16,-8,28,10,'#ce741b');box(-16,-10,27,9,'#ffc32a');
+  box(-13,-20,15,12,'#ffd34d');box(-11,-18,11,8,'#214452');
+  poly('#8fdcde',-10,-17,-2,-17,-10,-12);
+  box(-16,-3,5,3,'#fff3b2');
+  const arm=[[6,-7],[11+reach*4,-24+reach*8],[19+reach*3,-10+reach*12]];
+  line('#935225',6,...arm);line('#ffc125',3,...arm);
+  c.translate(...arm[2]);poly('#34434a',-4,0,5,-2,3,6,-6,6);
+  c.restore();
+}
+function machine(i){
+  const [x,y]=xy(i),b=g.cells[i],t=b.type;
+  c.save();c.translate(x,y);
+  if(t==='ruin'){c.scale(9,9);c.translate(-21.5,-16.5);ruin()}
+  if(t==='wind'){c.scale(.56,.56);c.translate(-46,-286);turbine()}
+  if(t==='digger')digger(i,b);
+  if(t==='kiln'){
+    oval(-4,9,23,'#61364788');box(-14,-30,10,24,'#9f5941');box(-12,-29,6,20,'#efaf77');box(-16,-31,14,5,'#644847');
+    oval(0,8,18,'#a76343');box(-18,-10,36,18,'#b06b50');box(-9,-10,27,18,'#f0a966');
+    oval(0,-10,18,'#ffe4ad');oval(0,-11,12,'#c98654');
+    box(-9,-3,18,13,'#513c3d');oval(0,-3,9,'#513c3d');
+    if(b.load){
+      poly('#ff7528',-7,8,-7,-1,-2,3,2,-6,7,8);oval(1,5,5,'#ffea6c');
+      for(let k=0;k<3;k++){
+        const f=(time()*.55+k/3)%1;
+        oval(-10+f*11,-32-f*23,2+5*f,`rgba(255,243,205,${.58*(1-f)})`);
+      }
+      box(-14,13,28,4,'#553a31');box(-14,13,28*b.work,4,'#ffde67');
+      for(let k=0;k<b.load;k++)oval(-6+6*k,-11,3,b.load===3?'#d63f23':'#ffe292');
+    }
+  }
+  if(t==='well'){
+    oval(-5,6,22,'#753d4566');box(-16,-10,32,19,'#a56650');box(-11,-10,27,19,'#ffe6bb');
+    for(let k=-7;k<=8;k+=5)box(k,-5,3,12,'#765146');
+    oval(0,-11,17,'#ffd58d');oval(0,-12,13,'#604549');oval(0,-12,10,clear(i)?'#69f7f2':'#cb7950');
+    const h=clamp(g.dust[i]/4)*24;
+    poly('#b96f4d',-21,10,8,9-h,22,11,-4,15);poly('#ffd695',8,9-h,22,11,-4,15);
+  }
+  if(t==='lift'){
+    c.save();c.scale(6,6);c.translate(-15.5,-45.7);lift(g.dust[i]/3);c.restore();
+    if(b.age>0){
+      bush(-14,10,.6);tree(-11,-8,.09+.21*clamp(b.age/20));
+      oval(13,11,9,'#ffebbe');oval(13,11,6,net.live?'#57efea':'#b87359');
+    }
+  }
+  if(t==='wall'){
+    poly('#78395066',-21,5,21,6,2,20,-33,17);
+    box(-21,-9,42,18,'#a26354');box(-19,-8,38,14,'#f3b980');
+    box(-22,-14,44,8,'#fff1ca');box(-19,-12,38,3,'#6c9f99');
+    if(type(i+W)==='wall')box(-7,7,14,23,'#ffe3ac');
+  }
+  if(t==='grove'){
+    oval(0,8,20,'#987041');bush(-12,9,.8);bush(10,6,.9);
+    tree(0,8,.08+.22*clamp(b.age/16));
+    if(b.load||b.work>.6)for(let k=0;k<4;k++)oval(k*7-10,-8+sin(k)*3,3,'#ee5633');
+  }
+  if(t==='home'){
+    oval(-1,10,21,'#eeb47d');house(0,7,.78);
+    if(net.homes.includes(i)){bush(-14,12,.45);bush(14,10,.36)}
+  }
+  c.restore();
+}
+function render(){
+  c.drawImage(bg,0,0,W*S,H*S);
+  for(let i=0;i<N;i++)dune(i);
+  const grid=tool!=='look'||gesture;
+  if(grid){
+    for(let i=0;i<N;i++){
+      const [x,y]=xy(i);
+      c.strokeStyle='#fff6da38';c.lineWidth=.8;c.strokeRect(x-22,y-22,44,44);
+      if(tool==='home'&&type(i)==='empty'&&net.green.some(j=>near(i,j))&&adj[i].some(j=>net.wet.has(j)))
+        box(x-21,y-21,42,42,'#67efa249');
+    }
+  }
+  pipes();roads();
+  for(let i=0;i<N;i++)if(!['empty','belt'].includes(type(i)))machine(i);
+  if(tool==='pipe'){c.save();c.globalAlpha=.85;pipes();c.restore()}
+  if(net.live){
+    for(const i of net.homes){
+      const [u,v]=xy(i);
+      for(let k=0;k<2;k++){
+        const f=sin(time()*.65+i*2+k);
+        const x=u+(k?1:-1)*(8+f*6),y=v+14+cos(time()*.65+i+k)*4;
+        c.save();c.translate(x,y);c.scale(.63,.63);
+        person(0,0,i+k,abs(f)<.82);c.restore();
+      }
+    }
+  }
+  if(storm())box(0,0,W*S,H*S,gale()?'#9c362944':'#a4462533');
+  const spin=g.spin+acc*(storm()?.5:.2);
+  for(let k=0;k<(storm()?270:75);k++){
+    const v=(hash(k)*528+spin*18)%528,u=(hash(k+99)*396+windDir()*spin*12)%396;
+    const x=(u+396)%396,j=at(floor(x/S),floor(v/S));
+    if(type(j)==='wall'||type(j)==='ruin')continue;
+    line('#fff2c482',1,[x,v],[x+windDir()*5,v+7]);
+  }
+  for(let i=0;i<N;i++){
+    const [x,y]=xy(i),b=g.cells[i];
+    if((b.type==='well'||b.type==='lift')&&(g.dust[i]>1||focus===i)){
+      box(x-15,y+15,30,5,'#673b3b');box(x-14,y+16,28*clamp(g.dust[i]/3),3,clear(i)?'#ffe17f':'#ff6845');
+      if(!clear(i)&&g.started&&(i!==north||g.sent>1)){
+        tile(i,'#ffe4af',2+sin(time()*5));
+        if(tool==='look'&&focus<0)label(x,y-33,`${names[b.type]} buried`,'#fff0cd','#853827ed');
+      }
+    }
+    if((b.type==='digger'&&b.next===-1&&g.started)||(b.type==='belt'&&b.next===-1))label(x,y-16,'!','#ffbd62');
+    if((b.type==='home'&&!net.homes.includes(i))||(b.type==='grove'&&!net.wet.has(i)))label(x,y-17,'?','#76f2ed');
+    if(b.type==='kiln'&&b.load===3)tile(i,'#c34423',2);
+  }
+  if(!g.started&&!gesture){
+    ghost(path(dig,oven,'belt'),'#fff3bb');
+    label(242,286,'Digger','#ffda76');label(110,286,'Kiln');
+    label(306,366,'Well','#84f5ed');label(154,456,'Lift');
+  }else if(g.started&&!g.first&&tool==='pipe'&&!gesture){
+    ghost(path(well,liftId,'pipe'),'#6dfff4');label(291,287,'Well');label(154,456,'Lift');
+  }
+  if(anchor>=0)tile(anchor,'#fff4a6',3);
+  if(focus>=0){
+    tile(focus,'#fff5cf',3);
+    if(type(focus)==='digger')for(const i of around[focus])tile(i,'#ffeb9e',1);
+    if(g.cells[focus].next!==-1){
+      const route=[focus];
+      for(let j=g.cells[focus].next;j!==-1;j=g.cells[j].next)route.push(j);
+      ghost(route,'#ffefaa');
+    }
+  }
+  if(gesture){
+    const {a,b}=gesture;
+    if(['pipe','belt','wall'].includes(tool)&&a!==b){
+      const r=plan(a,b,tool);
+      if(r.p){
+        for(const i of r.p)tile(i,r.cost>g.clay?'#ef5942':'#fff1b8');
+        ghost(r.p,tool==='pipe'?'#76fbef':'#fff6c8');
+      }else tile(b,'#ed4529',3);
+    }else{
+      if(tool==='digger')for(const i of around[b])tile(i,'#ffefac',1);
+      tile(b,'#fff6c6',3);
+    }
+  }
+  dirty=false;
+}
+let last=performance.now(),lastDraw=0;
+function frame(now){
+  const dt=min(1/30,(now-last)/1000);last=now;
+  const playing=!paused&&!$('modal').open&&!$('orders').open&&!gesture;
+  if(playing){
+    acc+=dt*speed*rate;
+    while(acc>=1){
+      acc--;step();dirty=true;
+      if(g.tick%30===0)save();
+    }
+  }
+  if(note&&note.until<=now)dirty=true;
+  if((dirty||playing)&&now-lastDraw>=30){if(dirty)ui();render();lastDraw=now}
+  requestAnimationFrame(frame);
+}
+load();resize();ui();render();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
