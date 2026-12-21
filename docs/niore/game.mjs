@@ -1,0 +1,273 @@
+import {create,step,save,load,plan,erase,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,BUILD,GOALS,clamp} from './sim.mjs'
+import {createView,YAW} from './view.mjs'
+
+const $=s=>document.querySelector(s),{sin,cos,PI,floor,round,hypot,max,min,abs}=Math
+const KEY='niore:save',PREFS='niore:sound'
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}}
+const canvas=$('#world'),view=createView(canvas),pictures=view.icons()
+let g,resumed=false
+try{const s=store.get(KEY);if(s){g=load(s);resumed=true}}catch(e){console.warn('Save could not be read',e)}
+g||=create()
+const ui={tool:null,hover:null,picked:null,paused:false,title:true,speed:1}
+
+// ───────────── Sound: wind is the score ─────────────
+let audio=null,muted=store.get(PREFS)==='off'
+function wake(){
+  if(audio||muted)return audio?.ctx.resume()
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return
+  const ctx=new AC(),len=ctx.sampleRate*4,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0)
+  let b=0;for(let i=0;i<len;i++){b=.97*b+.03*(Math.random()*2-1);d[i]=b*6}
+  for(let i=0;i<4000;i++)d[i]=d[i]*i/4000+d[len-4000+i]*(1-i/4000)
+  const out=ctx.createGain();out.connect(ctx.destination)
+  const band=(f,q)=>{const s=ctx.createBufferSource(),n=ctx.createBiquadFilter(),v=ctx.createGain();s.buffer=buf;s.loop=true;s.loopEnd=(len-4000)/ctx.sampleRate;n.type='bandpass';n.frequency.value=f;n.Q.value=q;v.gain.value=0;s.connect(n).connect(v).connect(out);s.start(0,Math.random()*3);return {n,v}}
+  audio={ctx,out,low:band(180,.6),high:band(700,4)}
+}
+function blip(f,to,t=.12,vol=.05,type='triangle',wait=0){
+  if(!audio||muted)return
+  const c=audio.ctx,o=c.createOscillator(),v=c.createGain(),n=c.currentTime+wait
+  o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+t)
+  v.gain.setValueAtTime(0,n);v.gain.linearRampToValueAtTime(vol,n+.01);v.gain.exponentialRampToValueAtTime(.0001,n+t)
+  o.connect(v).connect(audio.out);o.start(n);o.stop(n+t+.02)
+}
+const chord=(...f)=>f.forEach((x,i)=>blip(x,x*1.002,1.4,.035,'sine',i*.11))
+function hum(){
+  if(!audio)return
+  const n=audio.ctx.currentTime,w=ui.paused?.12:g.wind,q=muted?0:1
+  audio.low.v.gain.setTargetAtTime(q*(.03+.32*w*w),n,.4);audio.high.v.gain.setTargetAtTime(q*.3*max(0,w-.25)**1.6,n,.4)
+  audio.high.n.frequency.setTargetAtTime(430+720*w+110*sin(g.t*.9),n,.5)
+}
+
+// ───────────── HUD ─────────────
+const RES=[['sand','Sand'],['brick','Brick'],['metal','Metal'],['water','Water'],['power','Power'],['folk','People'],['green','Green']]
+$('#res').innerHTML=RES.map(([k,n])=>`<span data-k="${k}">${n} <b>0</b></span>`).join('')
+const chips=Object.fromEntries([...$('#res').children].map(e=>[e.dataset.k,e]))
+const put=(e,s)=>{if(e.textContent!==s)e.textContent=s}
+let toastUntil=0
+function toast(s,secs=4){if(!s)return;put($('#toast'),s);$('#toast').classList.add('on');toastUntil=performance.now()+secs*1000}
+const costText=k=>{const [b,m,w]=KINDS[k].cost;return [b&&`${b} brick`,m&&`${m} metal`,w&&`${w} water`].filter(Boolean).join(', ')}
+let shown=''
+function bar(){
+  const list=unlocked(g),sig=list.join()
+  if(sig!==shown){
+    shown=sig;const order=BUILD.filter(k=>list.includes(k))
+    $('#bar').innerHTML=order.map((k,i)=>`<button data-k="${k}" aria-pressed="false"><img src="${pictures[k]}" alt="">${KINDS[k].name}${i<9?`<kbd>${i+1}</kbd>`:''}</button>`).join('')+
+      (order.length?'<button data-k="erase" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>Recycle<kbd>X</kbd></button>':'')
+  }
+  for(const b of $('#bar').children){
+    const k=b.dataset.k;b.setAttribute('aria-pressed',ui.tool===k)
+    if(k!=='erase')b.classList.toggle('poor',!afford(g,k))
+  }
+}
+let infoSig=''
+function info(){
+  const e=$('#info');let html=''
+  if(ui.tool==='erase')html='<strong>Recycle</strong><p>Tap or drag to cancel plans and remove structures. You get everything back.</p>'
+  else if(ui.tool){
+    const k=KINDS[ui.tool],bad=ui.hover&&why(g,ui.tool,...ui.hover)
+    html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${k.text}</p>`
+  } else if(ui.picked){
+    const b=ui.picked,k=KINDS[b.k]
+    if(!g.byId.has(b.id))ui.picked=null
+    else {
+      const does=b.k==='turbine'||b.k==='solar'?`Making ${(b.run||0).toFixed(1)} power`:b.k==='habitat'?`${floor(b.folk)} of 4 people`:b.k==='battery'?`${round(g.res.power)} of ${caps(g).power} power stored`:b.k==='drill'?`Water table ${round(g.table)}%`:b.k==='core'?`Making ${g.flow.made.toFixed(1)}, using ${g.flow.used.toFixed(1)} power`:b.run>.05?'Working':''
+      html=`<strong>${k.name}</strong><span class="cost">${does}</span><p>${b.note?`<em class="bad">${b.note}.</em> `:''}${k.text}</p>`
+    }
+  }
+  if(html!==infoSig){infoSig=html;e.innerHTML=html;e.hidden=!html}
+}
+const clock=s=>`${floor(s/60)}:${String(floor(s%60)).padStart(2,'0')}`
+// World bearing to screen rotation: the camera looks along -z, turned by YAW and tilted
+const bearing=a=>{const x=cos(a)*cos(YAW)-sin(a)*sin(YAW),y=cos(a)*sin(YAW)+sin(a)*cos(YAW);return Math.atan2(x,-y*.76)*180/PI}
+function hud(){
+  const r=g.res,c=caps(g)
+  for(const k of ['sand','brick','metal','water','power']){
+    put(chips[k].lastChild,String(floor(r[k])));chips[k].classList.toggle('full',k!=='power'&&r[k]>=c[k]-.5)
+    chips[k].title=`${floor(r[k])} of ${c[k]}`
+  }
+  chips.power.classList.toggle('low',g.flow.used>0&&g.flow.sat<.7)
+  chips.water.classList.toggle('low',r.water<2&&g.goal>3)
+  put(chips.folk.lastChild,String(g.people));put(chips.green.lastChild,String(g.greens))
+  chips.folk.hidden=g.goal<4;chips.green.hidden=g.goal<3
+  const q=GOALS[g.goal]
+  if(q){const [a,b]=q.now(g);put($('#goal span'),b>1?`${q.text} (${min(b,floor(a))}/${b})`:q.text);$('#goal i').style.setProperty('--p',clamp(a/b,0,1))}
+  else {put($('#goal span'),`The ground holds. ${g.stats.storms} storms weathered.`);$('#goal i').style.setProperty('--p',1)}
+  const p=phase(g),s=g.storm,w=$('#wind');w.className='panel '+p
+  put($('#wind strong'),p==='storm'?`Storm ${s.n}`:p==='warning'?`Storm in ${Math.ceil(s.at-g.t)}s`:'Calm')
+  put($('#wind small'),p==='storm'?`${clock(max(0,s.at+s.dur-g.t))} left`:p==='warning'?'Brace the windward side':`Storm in ${clock(s.at-g.t)}`)
+  $('#now').setAttribute('transform',`rotate(${bearing(g.wa)}) scale(${.75+.35*g.wind})`)
+  $('#next').setAttribute('transform',`rotate(${bearing(s.a+PI)})`)
+  $('#paused').hidden=!ui.paused||ui.title
+  $('#pause').setAttribute('aria-pressed',ui.paused);$('#speed').setAttribute('aria-pressed',ui.speed>1);put($('#speed'),ui.speed+'×')
+  bar();info()
+  if(performance.now()>toastUntil)$('#toast').classList.remove('on')
+}
+// Edge markers point to what matters beyond the horizon
+const marks=[...Array(5)].map(()=>{const e=document.createElement('div');e.className='mark';$('#marks').append(e);return e})
+function markers(){
+  const list=[]
+  const far=(x,y)=>hypot(x-g.agent.x,y-g.agent.y)
+  if(far(48,48)>14)list.push([48,48,'Hearth','home'])
+  if(g.goal>=5)for(const c of g.cisterns)if(!c.on)list.push([c.x,c.y,c.linked?'Clear the sand':'Old Cistern',''])
+  if(g.res.metal<16&&g.goal>=1&&g.wrecks.length){const w=g.wrecks.reduce((a,b)=>far(a.x,a.y)<far(b.x,b.y)?a:b);list.push([w.x,w.y,'Wreck','scrap'])}
+  marks.forEach((e,i)=>{
+    const m=ui.title?null:list[i];e.hidden=!m;if(!m)return
+    const [x,y]=view.screen(m[0],m[1],2.2),cx=innerWidth/2,cy=innerHeight/2
+    const L=26,R=innerWidth-118,T=innerWidth<620?225:120,B=innerHeight-130
+    let dx=x-cx,dy=y-cy;const k=min(1,dx>0?(R-cx)/dx:(L-cx)/dx,dy>0?(B-cy)/dy:(T-cy)/dy)
+    e.className='mark '+m[3];put(e,k<1?`${m[2]} ${round(far(m[0],m[1]))}`:m[2])
+    e.style.transform=`translate(${cx+dx*k}px,${cy+dy*k}px)`
+  })
+}
+
+// ───────────── Input ─────────────
+const held=new Set(),stick={on:false,x:0,y:0,px:0,py:0}
+function choose(k){
+  ui.tool=ui.tool===k?null:k;ui.picked=null;ui.hover=null
+  $(`#bar [data-k="${ui.tool}"]`)?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})
+}
+const setPause=v=>{ui.paused=v;if(!v)view.pan=[0,0]}
+const PAINT=['wall','pave','plant','erase']
+const tileAt=e=>{
+  const p=view.pick(e.clientX,e.clientY-(e.pointerType==='touch'&&!PAINT.includes(ui.tool)?34:0));if(!p)return null
+  const o=ui.tool&&ui.tool!=='erase'?(KINDS[ui.tool].size-1)/2:0
+  return [round(p[0]-o),round(p[1]-o)]
+}
+function apply(t,quiet){
+  if(!t)return
+  if(ui.tool==='erase'){if(erase(g,...t))blip(300,160)}
+  else if(plan(g,ui.tool,...t))blip(420,620,.08)
+  else if(!quiet){const m=why(g,ui.tool,...t);if(m)toast(m,1.6);blip(170,120,.12)}
+}
+let press=null
+canvas.addEventListener('pointerdown',e=>{
+  wake();if(press||e.button>0)return
+  press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,tile:null};canvas.setPointerCapture(e.pointerId)
+  if(ui.tool){ui.hover=tileAt(e);if(PAINT.includes(ui.tool)){apply(ui.hover);press.tile=ui.hover}}
+})
+canvas.addEventListener('pointermove',e=>{
+  if(ui.tool&&(e.pointerType==='mouse'||press?.id===e.pointerId))ui.hover=tileAt(e)
+  if(press?.id!==e.pointerId)return
+  const dx=e.clientX-press.x,dy=e.clientY-press.y
+  if(hypot(dx,dy)>9)press.moved=true
+  if(ui.tool){
+    if(press.tile&&ui.hover&&(ui.hover[0]!==press.tile[0]||ui.hover[1]!==press.tile[1])){
+      // Fill gaps left by a fast finger, stepping one axis at a time so walls stay sealed
+      let [x,y]=press.tile;const [tx,ty]=ui.hover
+      for(let n=0;n<90&&(x!==tx||y!==ty);n++){if(abs(tx-x)>=abs(ty-y))x+=Math.sign(tx-x);else y+=Math.sign(ty-y);apply([x,y],true)}
+      press.tile=ui.hover
+    }
+  } else if(press.moved){
+    const q=max(1,hypot(dx,dy)/50);Object.assign(stick,{on:true,x:dx/50/q,y:dy/50/q})
+    const s=$('#stick');s.hidden=false;s.style.left=press.x+'px';s.style.top=press.y+'px';s.style.setProperty('--x',stick.x*42+'px');s.style.setProperty('--y',stick.y*42+'px')
+  }
+})
+function lift(e){
+  if(press?.id!==e.pointerId)return
+  const p=press;press=null;stick.on=false;stick.x=stick.y=0;$('#stick').hidden=true
+  if(e.type!=='pointerup')return
+  if(ui.tool){if(!PAINT.includes(ui.tool))apply(tileAt(e));if(e.pointerType==='touch')ui.hover=null}
+  else if(!p.moved){
+    const t=tileAt(e),o=t&&g.occ[id(...t)];ui.picked=o>0?g.byId.get(o):null
+    if(o===-2){const w=g.wrecks.find(w=>w.x===t[0]&&w.y===t[1]);if(w)toast(`Wreck: ${Math.ceil(w.metal)} metal. Stop beside it to salvage.`)}
+    if(o===-3)toast(g.cisterns.some(c=>c.on&&hypot(c.x-t[0],c.y-t[1])<2)?'This cistern is awake.':'Old Cistern: link it to the network, then clear its sand.')
+  }
+}
+canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift)
+canvas.addEventListener('contextmenu',e=>{e.preventDefault();ui.tool=ui.picked=null})
+for(const n of ['touchstart','touchmove'])canvas.addEventListener(n,e=>e.preventDefault(),{passive:false})
+document.addEventListener('gesturestart',e=>e.preventDefault())
+canvas.addEventListener('wheel',e=>{e.preventDefault();view.zoom*=Math.exp(clamp(e.deltaY,-80,80)*.002)},{passive:false})
+$('#bar').addEventListener('click',e=>{const b=e.target.closest('button');if(b){wake();choose(b.dataset.k)}})
+$('#pause').onclick=()=>{wake();setPause(!ui.paused)}
+$('#speed').onclick=()=>{ui.speed=ui.speed>1?1:3}
+$('#zoom').onclick=()=>{view.zoom=view.zoom>1.3?.7:view.zoom>.9?1.5:1}
+$('#menu').onclick=()=>menu()
+const MOVES={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]}
+addEventListener('keydown',e=>{
+  if($('#card').open||e.ctrlKey||e.metaKey||e.altKey)return
+  wake()
+  if(MOVES[e.code]){held.add(e.code);e.preventDefault();return}
+  if(e.repeat)return
+  if(e.code==='Space'||e.code==='KeyP'){e.preventDefault();setPause(!ui.paused)}
+  else if(e.code==='KeyF')$('#speed').click()
+  else if(e.code==='KeyZ')$('#zoom').click()
+  else if(e.code==='KeyX'){if($('#bar [data-k=erase]'))choose('erase')}
+  else if(e.code==='Escape'){if(ui.tool||ui.picked)ui.tool=ui.picked=null;else menu();e.preventDefault()}
+  else if(/^Digit[1-9]$/.test(e.code)){const b=$('#bar').children[+e.code[5]-1];if(b&&b.dataset.k!=='erase')choose(b.dataset.k)}
+})
+addEventListener('keyup',e=>held.delete(e.code))
+addEventListener('blur',()=>{held.clear();press=null;stick.on=false;stick.x=stick.y=0;$('#stick').hidden=true})
+addEventListener('resize',()=>view.resize())
+function steer(real){
+  let x=stick.x,y=stick.y
+  for(const k of held){x+=MOVES[k][0];y+=MOVES[k][1]}
+  const q=max(1,hypot(x,y));x/=q;y/=q
+  const wx=x*cos(YAW)+y*sin(YAW),wy=-x*sin(YAW)+y*cos(YAW)
+  if(ui.paused){g.agent.ix=g.agent.iy=0;view.pan=[clamp(view.pan[0]+wx*real*18,-40,40),clamp(view.pan[1]+wy*real*18,-40,40)]}
+  else {g.agent.ix=wx;g.agent.iy=wy}
+}
+
+// ───────────── Cards ─────────────
+const card=$('#card')
+let resume=false
+function open(html,on){
+  if(!card.open)resume=ui.paused
+  held.clear();ui.paused=true;card.innerHTML=html;if(!card.open)card.showModal()
+  for(const b of card.querySelectorAll('button[data-a]'))b.onclick=()=>on(b.dataset.a)
+}
+const close=()=>{card.close();ui.title=false;setPause(resume)}
+card.addEventListener('cancel',e=>{e.preventDefault();wake();close()})
+const HOW=`<dl><dt>Move</dt><dd>WASD, or drag anywhere</dd><dt>Dig</dt><dd>Stop. The agent scoops sand, clears buildings and cuts up wrecks beside it</dd>
+  <dt>Build</dt><dd>Pick a structure, then tap the ground. Drag for walls</dd><dt>Pause</dt><dd>Space. Plan as long as you like</dd></dl>`
+function title(){
+  open(`<h1>N<b>!</b>ore</h1><p>One patch of solid ground is left. The desert means no harm, and it never stops.</p>
+    <p>Fire its sand into brick. Take power from its storms. Plant until the roots hold.</p>${HOW}
+    <div class="acts"><button class="go" data-a="go">${resumed?'Continue':'Begin'}</button>${resumed?'<button data-a="new">Start over</button>':''}<a href="../">All experiments</a></div>`,
+    a=>{wake();if(a==='new')again();else {close();if(!resumed)toast('Stop beside sand to scoop it',5)}})
+}
+function menu(){
+  open(`<h2>N!ore</h2><p>${g.greens} green tiles, ${g.people} people, ${g.stats.storms} storms weathered. Progress saves on this device.</p>${HOW}
+    <div class="acts"><button class="go" data-a="go">Resume</button><button data-a="sound">Sound ${muted?'off':'on'}</button><button data-a="new">Start over</button><a href="../">All experiments</a></div>`,
+    a=>{if(a==='sound'){muted=!muted;store.set(PREFS,muted?'off':'on');wake();menu()}else if(a==='new')again();else close()})
+}
+function again(){
+  open('<h2>Start over?</h2><p>The desert takes back this world, and its save is erased.</p><div class="acts"><button class="go" data-a="yes">Start over</button><button data-a="no">Keep this world</button></div>',
+    a=>{if(a==='yes'){store.del(KEY);g=create(1+floor(Math.random()*1e6));resumed=false;ui.tool=ui.picked=ui.hover=null;resume=false;view.reset();expose();close();toast('Stop beside sand to scoop it',5)}else close()})
+}
+function won(){
+  chord(262,330,392,523,659)
+  open(`<h2>The ground holds</h2><p>Three cisterns, ${g.people} people and ${g.greens} green tiles after ${g.stats.storms} storms. The wind still blows. Now there is something here to meet it.</p>
+    <div class="acts"><button class="go" data-a="go">Keep growing</button></div>`,()=>close())
+}
+function news(){
+  for(const e of g.events.splice(0)){
+    if(e.type==='built'){if(e.msg!=='wall'&&e.msg!=='pave')blip(260,390,.16,.05)}
+    else if(e.type==='won')won()
+    else if(e.type==='goal'){toast(e.msg,5);chord(392,494,587)}
+    else if(e.type==='storm'){toast(`${e.msg}. Turbines are surging.`);blip(90,48,1.6,.12,'sawtooth')}
+    else if(e.type==='folk'){toast(e.msg);if(e.msg)chord(330,440,554)}
+    else if(e.type==='cistern'||e.type==='rain'){toast(e.msg,6);chord(294,370,440,587)}
+    else toast(e.msg)
+  }
+}
+const keep=()=>{if(!ui.title)store.set(KEY,save(g))}
+addEventListener('visibilitychange',()=>{if(document.hidden){keep();audio?.ctx.suspend()}else if(!muted)audio?.ctx.resume()})
+addEventListener('pagehide',keep)
+
+// ───────────── Loop ─────────────
+let last=0,acc=0,tock=0,saved=0
+function frame(now){
+  requestAnimationFrame(frame)
+  const real=min(.05,max(0,(now-last)/1000));last=now
+  steer(real)
+  if(!ui.paused){acc+=real*ui.speed;while(acc>=1/HZ){step(g);acc-=1/HZ}}
+  news()
+  view.draw(g,real,ui.title?real:ui.paused?0:real*ui.speed,ui)
+  markers()
+  if(now>tock){tock=now+120;hud();hum()}
+  if(now>saved){saved=now+20000;if(!ui.paused)keep()}
+}
+// For the automated checks and curious people with a console
+function expose(){window.niore={get g(){return g},ui,view,step:n=>{for(let i=0;i<n;i++)step(g)}}}
+view.pan=[0,0];expose();title();hud()
+requestAnimationFrame(t=>{last=t;frame(t)})

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a1d15">
+<meta name="description" content="Reclaim a desert that never stops moving. Fire its sand, ride its storms, plant roots until the ground holds.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./192.png">
+<link rel="apple-touch-icon" href="./192.png">
+<title>N!ore · Experiments</title>
+<style>
+  :root{--ink:#fbeed6;--dim:#dcc5a2;--panel:rgba(35,24,18,.8);--line:rgba(251,238,214,.2);--hot:#ff9b3d;--sea:#7fe3e8;--bad:#ff7a54;
+    --l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:max(10px,env(safe-area-inset-bottom))}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#c98e58;color:var(--ink);
+    font:500 14px/1.35 "Avenir Next","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+  [hidden]{display:none!important}
+  .hud{position:fixed;pointer-events:none}.hud button{pointer-events:auto}
+  .panel{background:var(--panel);border-radius:8px}
+  #left{left:var(--l);top:var(--t);width:min(330px,calc(100vw - 150px))}
+  #res{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:2px 10px;padding:9px 12px;font-variant-numeric:tabular-nums}
+  #res span{display:flex;align-items:baseline;gap:5px;color:var(--dim);font-size:12px}
+  #res b{color:var(--ink);font-size:16px;font-weight:600;min-width:1.6em}
+  #res .full b{color:var(--hot)}#res .low b{color:var(--bad)}
+  #goal{margin-top:6px;padding:9px 12px 11px;line-height:1.35}
+  #goal i{display:block;height:3px;margin-top:8px;border-radius:2px;background:var(--line);overflow:hidden}
+  #goal i::after{content:"";display:block;height:100%;width:100%;background:var(--hot);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .3s}
+  #right{right:var(--r);top:var(--t);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  #wind{display:flex;align-items:center;gap:9px;padding:6px 6px 6px 12px;text-align:right;font-variant-numeric:tabular-nums}
+  #wind small{display:block;color:var(--dim);font-size:12px}#wind strong{font-size:15px;font-weight:600}
+  #wind.warning strong{color:var(--hot)}#wind.storm strong{color:var(--bad)}
+  #wind svg{width:48px;height:48px;flex:none}
+  #tools{display:flex;gap:5px}
+  #tools button{min-width:44px;height:44px;padding:0 8px;background:var(--panel);border-radius:8px;font-weight:600;display:grid;place-items:center}
+  #tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #tools button[aria-pressed=true]{background:var(--ink);color:#2a1d15}
+  #dock{left:0;right:0;bottom:0;padding-bottom:var(--b)}
+  #info{width:min(430px,calc(100vw - 24px));margin:0 auto 7px;padding:10px 13px;display:grid;grid-template-columns:1fr auto;gap:2px 14px;pointer-events:auto}
+  #info strong{font-size:16px}#info p{margin:0;grid-column:1/-1;color:var(--dim)}#info em{font-style:normal;font-weight:600}
+  #info .cost{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}#info .bad{color:var(--bad)}
+  #info button{grid-column:1/-1;justify-self:start;min-height:44px;color:var(--hot);font-weight:600}
+  #bar{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding:0 var(--l) 0 var(--l);pointer-events:auto;touch-action:pan-x}
+  #bar::-webkit-scrollbar{display:none}
+  #bar::before,#bar::after{content:"";margin:auto}
+  #bar button{flex:0 0 66px;height:78px;background:var(--panel);border-radius:8px;font-size:12px;font-weight:600;text-align:center;position:relative;padding-bottom:5px;touch-action:pan-x}
+  #bar img,#bar svg{display:block;width:54px;height:54px;margin:2px auto -2px;pointer-events:none}
+  #bar svg{padding:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+  #bar button[aria-pressed=true]{background:var(--ink);color:#2a1d15}
+  #bar .poor img{opacity:.42}#bar .poor{color:var(--dim)}
+  #bar kbd{position:absolute;left:7px;top:4px;font:600 11px system-ui;opacity:.6}
+  @media(hover:none){#bar kbd{display:none}}
+  #toast{left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);text-align:center;font-size:19px;font-weight:600;text-shadow:0 1px 12px rgba(40,20,8,.75),0 1px 2px rgba(40,20,8,.7);opacity:0;transition:opacity .5s}
+  #toast.on{opacity:1}
+  #paused{left:50%;top:calc(var(--t) + 6px);transform:translateX(-50%);padding:8px 16px;font-weight:600}
+  .mark{position:fixed;left:0;top:0;pointer-events:none;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;text-shadow:0 1px 3px #3a2010;white-space:nowrap}
+  .mark::before{content:"";width:10px;height:10px;border:2px solid var(--sea);transform:rotate(45deg);background:rgba(30,20,14,.55)}
+  .mark.home::before{border-color:var(--hot)}.mark.scrap::before{border-color:#d9c3a0}
+  #stick{position:fixed;width:112px;height:112px;margin:-56px;border:2px solid var(--line);border-radius:50%;pointer-events:none;background:rgba(35,24,18,.18)}
+  #stick::after{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--ink);opacity:.75;transform:translate(var(--x,0),var(--y,0))}
+  dialog{border:0;padding:26px 28px 24px;width:min(470px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;background:rgba(35,24,18,.94);color:var(--ink);border-radius:12px;font-size:15px;line-height:1.5;user-select:text}
+  dialog::backdrop{background:rgba(70,35,14,.28)}
+  dialog h1{font-size:60px;line-height:1;margin:0 0 14px;font-weight:600;letter-spacing:-.03em}dialog h1 b{color:var(--hot);font-weight:600}
+  dialog h2{font-size:26px;line-height:1.15;margin:0 0 10px;font-weight:600}
+  dialog p{margin:0 0 12px;color:#f0dec0}dialog dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 16px}dt{font-weight:600}dd{margin:0;color:var(--dim)}
+  .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.acts button,.acts a{min-height:46px;padding:0 18px;border-radius:8px;border:1px solid var(--line);font-weight:600;color:inherit;text-decoration:none;display:grid;place-items:center}
+  .acts .go{background:var(--hot);border-color:var(--hot);color:#2a1408}
+  @media(max-width:620px){#left{width:calc(100vw - 24px)}#res{padding-right:12px;gap:2px 10px}#res b{font-size:15px}
+    #right{top:calc(var(--t) + 144px)}#wind strong{font-size:14px}#toast{top:36%}#paused{top:calc(var(--t) + 148px);left:var(--l);transform:none}}
+  @media(max-height:480px){#bar button{height:62px;flex-basis:58px}#bar img,#bar svg{width:38px;height:38px}#bar svg{padding:9px}#left{width:300px}}
+</style>
+<canvas id="world" aria-label="Desert world"></canvas>
+<div id="marks"></div><div id="stick" hidden></div>
+<section class="hud" id="left"><div class="panel" id="res"></div><div class="panel" id="goal"><span></span><i></i></div></section>
+<section class="hud" id="right">
+  <div class="panel" id="wind"><div><strong></strong><small></small></div>
+    <svg viewBox="-26 -26 52 52" aria-hidden="true"><circle r="23" fill="rgba(251,238,214,.08)" stroke="rgba(251,238,214,.3)"/>
+      <g id="next"><path d="M0-12 6-22H-6Z" fill="#ff7a54"/></g>
+      <g id="now"><path d="M0 13V-11M-6-5 0-12 6-5" fill="none" stroke="#fbeed6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></svg></div>
+  <div id="tools">
+    <button id="pause" aria-label="Pause" title="Pause (Space)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="speed" aria-label="Triple speed" title="Speed (F)">1×</button>
+    <button id="zoom" aria-label="Zoom" title="Zoom (Z or wheel)"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button>
+    <button id="menu" aria-label="Menu" title="Menu (Esc)"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</section>
+<div class="hud panel" id="paused" hidden>Paused. Keep planning.</div>
+<div class="hud" id="toast" role="status"></div>
+<section class="hud" id="dock"><div class="panel" id="info" hidden></div><div id="bar"></div></section>
+<dialog id="card"></dialog>
+<script type="module">
+  try { await import('./game.mjs') }
+  catch(error){
+    console.error(error)
+    const card=document.querySelector('#card')
+    const drawn=/webgl/i.test(error.message)
+    card.innerHTML=(drawn?'<h2>N!ore needs WebGL 2</h2><p>The desert could not be drawn. Turn on hardware acceleration or try a current browser, then reload.</p>':
+      '<h2>N!ore did not load</h2><p>Part of the game failed to download. Check your connection, then reload.</p>')+'<div class="acts"><button class="go" onclick="location.reload()">Reload</button><a href="../">All experiments</a></div>'
+    if(!card.open)card.showModal()
+  }
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn)
+</script>
+</html>
