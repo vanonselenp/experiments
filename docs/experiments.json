@@ -1,4 +1,5 @@
 [
+  {"name":"fen-and-furnace","title":"Fen & Furnace","category":"Games","device":"Mobile + desktop","description":"Shout orders down a battle line that may not listen, and break an army of fired clay.","preview":"preview.jpg"},
   {"name":"niore","title":"N!ore","category":"Games","device":"Mobile + desktop","description":"Fire a moving desert into brick, take power from its storms and plant roots until the ground holds.","preview":"preview.jpg"},
   {"name":"suncrawl","title":"Suncrawl","category":"Games","device":"Mobile + desktop","description":"Explore five Sunward experiments, from sheltering a hatch from blowing sand to building a desert settlement.","preview":"../sunward-foothold/preview.jpg"},
   {"name":"versus","title":"Versus","category":"Games","device":"Desktop only","description":"Rewind time in The Hollow Hour or explore possible futures in The Diviner.","preview":"../the-hollow-hour/preview.jpg"},
