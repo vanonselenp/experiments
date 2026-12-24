@@ -5,16 +5,41 @@ export const TYPES = {
   fowlers: { name: 'Fowlers', kind: 'foot', stands: 3, att: 2, charge: 0, save: 7, move: 11, pts: 65, range: 30, dice: 2, note: 'Bird-hunters with long bows' },
   lancers: { name: 'Heron Lancers', kind: 'ride', stands: 3, att: 3, charge: 2, save: 5, move: 19, pts: 110, note: 'Devastating on the charge' },
   mortar: { name: 'Tide Mortars', kind: 'engine', stands: 2, att: 1, charge: 0, save: 7, move: 8, pts: 80, range: 55, dice: 3, arc: true, note: 'Lobs shot over anything' },
-  sherds: { name: 'Sherd Host', kind: 'foot', stands: 3, att: 3, charge: 1, save: 6, move: 11, pts: 55, note: 'Rough clay, eager to charge' },
+  sherds: { name: 'Sherd Host', kind: 'foot', stands: 3, att: 3, charge: 1, save: 6, move: 12, pts: 55, note: 'Rough clay, eager to charge' },
   glazed: { name: 'Glazed Wardens', kind: 'foot', stands: 3, att: 4, charge: 0, save: 4, move: 9, pts: 95, note: 'Slow and very hard' },
   hounds: { name: 'Cinder Hounds', kind: 'ride', stands: 3, att: 3, charge: 1, save: 7, move: 19, pts: 70, note: 'Fast and brittle' },
   lobber: { name: 'Slag Lobbers', kind: 'engine', stands: 2, att: 1, charge: 0, save: 6, move: 8, pts: 80, range: 54, dice: 3, arc: true, note: 'Hurls molten slag' },
+  ringers: { name: 'Handbell Ringers', kind: 'foot', stands: 3, att: 3, charge: 0, save: 5, move: 11, pts: 60, note: 'Drilled to the beat' },
+  tollers: { name: 'Tollers', kind: 'foot', stands: 3, att: 4, charge: 1, save: 5, move: 9, pts: 95, note: 'Two-handed bell hammers' },
+  stags: { name: 'Carillon Stags', kind: 'ride', stands: 3, att: 3, charge: 2, save: 5, move: 18, pts: 105, note: 'Antlers hung with chimes' },
+  greatbell: { name: 'Great Bell', kind: 'engine', stands: 2, att: 1, charge: 0, save: 6, move: 8, pts: 80, range: 48, dice: 3, arc: true, note: 'Its note cracks bone' },
+  silkpikes: { name: 'Silk Pikes', kind: 'foot', stands: 3, att: 3, charge: 0, save: 5, move: 11, pts: 55, note: 'Light and orderly' },
+  lampers: { name: 'Lampers', kind: 'foot', stands: 3, att: 2, charge: 0, save: 7, move: 11, pts: 65, range: 30, dice: 2, note: 'Sling burning lanterns' },
+  moths: { name: 'Moth Riders', kind: 'ride', stands: 3, att: 3, charge: 2, save: 6, move: 22, pts: 105, note: 'Swift and silent' },
+  cocoon: { name: 'Cocoon Slings', kind: 'engine', stands: 2, att: 1, charge: 0, save: 7, move: 8, pts: 80, range: 54, dice: 3, arc: true, note: 'Lobs weighted silk' },
+  pitchers: { name: 'Pitchfork Men', kind: 'foot', stands: 3, att: 3, charge: 1, save: 6, move: 11, pts: 55, note: 'Straw, twine and spite' },
+  crowmen: { name: 'Crow Callers', kind: 'foot', stands: 3, att: 2, charge: 0, save: 7, move: 11, pts: 65, range: 30, dice: 2, note: 'Send flocks to peck' },
+  hares: { name: 'Hare Riders', kind: 'ride', stands: 3, att: 3, charge: 2, save: 5, move: 21, pts: 95, note: 'Bound in, kick hard' },
+  marrow: { name: 'Marrow Throwers', kind: 'engine', stands: 2, att: 1, charge: 0, save: 7, move: 8, pts: 80, range: 54, dice: 3, arc: true, note: 'Prize vegetables, at speed' },
+  shellbacks: { name: 'Shellbacks', kind: 'foot', stands: 3, att: 3, charge: 0, save: 5, move: 10, pts: 65, note: 'A wall of borrowed shells' },
+  pincers: { name: 'Great Pincers', kind: 'foot', stands: 3, att: 4, charge: 0, save: 5, move: 9, pts: 95, note: 'Slow, armoured, crushing' },
+  skaters: { name: 'Sand Skaters', kind: 'ride', stands: 3, att: 3, charge: 1, save: 6, move: 18, pts: 85, note: 'Long-legged outriders' },
+  geyser: { name: 'Geyser Shells', kind: 'engine', stands: 2, att: 1, charge: 0, save: 6, move: 8, pts: 80, range: 48, dice: 3, arc: true, note: 'Boiling brine in an arc' },
 };
+export const FEN = 0, KILN = 1, BELL = 2, MOTH = 3, HEDGE = 4, SHELL = 5;
 export const ARMIES = [
   { name: 'Saltmarch Levy', trait: 'Mire never slows them', captains: ['Maud Tarn', 'Corin Wick'],
     line: ['lancers', 'reedguard', 'fowlers', 'reedguard', 'mortar', 'reedguard', 'fowlers', 'lancers'] },
   { name: 'The Kilnborn', trait: 'Idle regiments mend one wound', captains: ['Old Ochre', 'Mother Bellows'],
     line: ['hounds', 'sherds', 'glazed', 'sherds', 'lobber', 'sherds', 'glazed', 'hounds'] },
+  { name: 'Bellwrights', trait: 'Distance troubles their captains half as much', captains: ['Prior Tamsin', 'Deacon Hurl'],
+    line: ['stags', 'ringers', 'tollers', 'ringers', 'greatbell', 'ringers', 'tollers', 'stags'] },
+  { name: 'The Moth Court', trait: 'Their riders fly over copses and mire', captains: ['Dame Eventide', 'Lord Pallor'],
+    line: ['moths', 'silkpikes', 'lampers', 'silkpikes', 'cocoon', 'silkpikes', 'lampers', 'moths'] },
+  { name: 'The Hedge Parish', trait: 'Straw bodies ignore the first hit of each volley', captains: ['Old Stooks', 'Widow Bramble'],
+    line: ['hares', 'pitchers', 'crowmen', 'pitchers', 'marrow', 'pitchers', 'crowmen', 'hares'] },
+  { name: 'Shellback Clans', trait: 'Frontal charges against them gain no bonus', captains: ['Gran Limpet', 'Uncle Whelk'],
+    line: ['skaters', 'shellbacks', 'pincers', 'shellbacks', 'geyser', 'shellbacks', 'pincers', 'skaters'] },
 ];
 export const MAPS = [
   { name: 'Three Barrows', note: 'Hills command an open moor', t: [['hill', 0, 0, 11], ['hill', -34, -7, 9], ['hill', 34, 7, 9], ['copse', -20, 14, 6], ['copse', 20, -14, 6], ['mire', -46, 12, 7], ['mire', 46, -12, 7]] },
@@ -39,15 +64,15 @@ export function rand(g) {
 }
 const d6 = g => 1 + Math.floor(rand(g) * 6);
 
-export function newGame({ seed = 1, map = 0 } = {}) {
-  const g = { rng: seed | 0, map, terrain: MAPS[map].t.map(([kind, x, z, r]) => ({ kind, x, z, r })),
+export function newGame({ seed = 1, map = 0, armies = [0, 1] } = {}) {
+  const g = { rng: seed | 0, map, armies, terrain: MAPS[map].t.map(([kind, x, z, r]) => ({ kind, x, z, r })),
     turn: 1, active: 0, phase: 'orders', regs: [], captains: [], winner: null, broken: false };
   for (const side of [0, 1]) {
     const s = side ? -1 : 1, a = side ? 0 : Math.PI;
-    ARMIES[side].line.forEach((type, i) => g.regs.push({ id: side * 8 + i, side, type,
-      x: (i - 3.5) * 13.5, z: s * (type === 'mortar' || type === 'lobber' ? 36 : 32), a,
+    ARMIES[armies[side]].line.forEach((type, i) => g.regs.push({ id: side * 8 + i, side, army: armies[side], type,
+      x: (i - 3.5) * 13.5, z: s * (TYPES[type].kind === 'engine' ? 36 : 32), a,
       hp: TYPES[type].stands * HP, orders: 0, charged: false, shot: false, target: null, face: null }));
-    ARMIES[side].captains.forEach((name, i) => g.captains.push({ id: side * 2 + i, side, name, x: i ? 23 : -23, z: s * 36, silent: false, rode: false }));
+    ARMIES[armies[side]].captains.forEach((name, i) => g.captains.push({ id: side * 2 + i, side, army: armies[side], name, x: i ? 23 : -23, z: s * 36, silent: false, rode: false }));
   }
   return g;
 }
@@ -66,15 +91,17 @@ export function overlap(p, pw, q, qw) {
   }
   return true;
 }
+const flies = r => r.army === MOTH && typ(r).kind === 'ride';
 const onField = (p, w) => corners(p, w, HD).every(([x, z]) => Math.abs(x) <= W && Math.abs(z) <= H);
 export function fits(g, r, p, ignore = []) {
   if (!onField(p, halfW(r))) return false;
-  if (typ(r).kind !== 'foot' && terrainAt(g, p.x, p.z, 'copse')) return false;
+  if (typ(r).kind !== 'foot' && !flies(r) && terrainAt(g, p.x, p.z, 'copse')) return false;
   return !alive(g).some(o => o !== r && !ignore.includes(o) && overlap(p, halfW(r), o, halfW(o)));
 }
 function stepCost(g, r, x, z) {
+  if (flies(r)) return 1;
   if (terrainAt(g, x, z, 'copse')) return typ(r).kind === 'foot' ? 1.5 : Infinity;
-  if (terrainAt(g, x, z, 'mire') && r.side !== 0) return 2;
+  if (terrainAt(g, x, z, 'mire') && r.army !== FEN) return 2;
   return 1;
 }
 // Walk toward a point; report the furthest legal stopping place within the move.
@@ -137,7 +164,7 @@ export function brigade(g, r) {
   return out;
 }
 export function chance(g, cap, r, group = [r]) {
-  let c = 95 - 20 * Math.max(...group.map(m => m.orders)) - 10 * Math.floor(dist(cap, r) / 20) - 5 * (group.length - 1);
+  let c = 95 - 20 * Math.max(...group.map(m => m.orders)) - 10 * Math.floor(dist(cap, r) / (r.army === BELL ? 40 : 20)) - 5 * (group.length - 1);
   if (alive(g, 1 - r.side).some(e => dist(e, r) < 15)) c -= 10;
   if (terrainAt(g, r.x, r.z, 'copse')) c -= 5;
   return clamp(c, 10, 95);
@@ -191,6 +218,7 @@ function wound(g, r, hits) {
 function shootDice(g, r, t, dice) {
   const need = terrainAt(g, t.x, t.z, 'copse') ? 5 : 4;
   let hits = 0; for (let i = 0; i < dice; i++) if (d6(g) >= need) hits++;
+  if (t.army === HEDGE && hits) hits--;
   return { from: r.id, to: t.id, dice, hits, wounds: wound(g, t, hits), dead: t.hp <= 0 };
 }
 export function canShoot(g, r, t) {
@@ -248,7 +276,7 @@ export function bout(g, m) {
     const t = r.target !== null ? byId(g, r.target) : f[0];
     if (r.target !== null) {
       const hard = m.bout === 1 && (terrainAt(g, t.x, t.z, 'copse') || (terrainAt(g, t.x, t.z, 'hill') && !terrainAt(g, r.x, r.z, 'hill')));
-      if (m.bout === 1 && !terrainAt(g, t.x, t.z, 'copse')) dice += n * T.charge;
+      if (m.bout === 1 && !terrainAt(g, t.x, t.z, 'copse') && !(t.army === SHELL && r.face === 'front')) dice += n * T.charge;
       if (r.face !== 'front') need = 3;
       if (hard) need++;
     }
@@ -312,7 +340,7 @@ const lead = g => { const a = points(g, 0), b = points(g, 1); return a === b ? -
 export function endTurn(g) {
   if (checkEnd(g)) return [];
   const mended = [];
-  for (const r of alive(g, g.active)) if (r.side === 1 && r.orders === 0 && !r.fought && !r.shot && r.hp < maxHp(r)) { r.hp++; mended.push(r.id); }
+  for (const r of alive(g, g.active)) if (r.army === KILN && r.orders === 0 && !r.fought && !r.shot && r.hp < maxHp(r)) { r.hp++; mended.push(r.id); }
   if (g.active === 1 && g.turn === TURNS) { g.winner = lead(g); g.phase = 'over'; return mended; }
   if (g.active === 1) g.turn++;
   g.active = 1 - g.active; g.phase = 'orders';

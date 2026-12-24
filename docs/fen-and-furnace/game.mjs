@@ -1,7 +1,7 @@
 import * as S from './sim.mjs';
 import { createView } from './view.mjs';
 const $ = q => document.querySelector(q), view = createView($('#c'), $('#labels')), KEY = 'fen-and-furnace:best';
-let g = S.newGame({ seed: 7 }), me = 0, map = 0, sel = null, cap = null, mode = 'move', wide = false, plan = null, busy = true, run = 0, ask = null, capMode = null;
+let g = S.newGame({ seed: 7 }), me = 0, map = 0, army = 0, foeArmy = 1, sel = null, cap = null, mode = 'move', wide = false, plan = null, busy = true, run = 0, ask = null, capMode = null;
 view.load(g, 0);
 const mine = r => r.side === me, wait = ms => new Promise(r => setTimeout(r, ms));
 const best = { get() { try { return +localStorage.getItem(KEY) || 0; } catch { return 0; } }, set(v) { try { localStorage.setItem(KEY, v); } catch { /* private mode */ } } };
@@ -10,19 +10,22 @@ let toastT; function toast(text, ms = 2200) { const t = $('#toast'); t.textConte
 const nameOf = id => S.typ(S.byId(g, id)).name;
 const group = () => sel && wide ? S.brigade(g, sel) : [sel];
 
+const armyButtons = on => S.ARMIES.map((a, i) => `<button data-i="${i}" aria-pressed="${i === on}">${a.name}</button>`).join('');
+const about = i => { const a = S.ARMIES[i], n = {}; a.line.forEach(t => n[t] = (n[t] || 0) + 1); return `${a.trait}. ${Object.entries(n).map(([t, k]) => `${k} ${S.TYPES[t].name}`).join(', ')}.`; };
 function menu(result) {
   run++; ask = null; busy = true; $('#hud').hidden = true; $('#menu').hidden = false;
-  $('#page').innerHTML = `${result || `<h1>Fen <em>&amp;</em> Furnace</h1><p>The Kilnborn have come to drain the marsh for clay. Your captains shout the orders. Whether anyone hears them is another matter.</p>`}
-  <h2>Your army</h2><div class="opts" id="army">${S.ARMIES.map((a, i) => `<button data-i="${i}" aria-pressed="${i === me}">${a.name}<small>${a.trait}</small></button>`).join('')}</div>
+  $('#page').innerHTML = `${result || `<h1>Fen <em>&amp;</em> Furnace</h1><p>Six peoples, one moor and a long list of grudges. Your captains shout the orders. Whether anyone hears them is another matter.</p>`}
+  <h2>Your army</h2><div class="opts two" id="army">${armyButtons(army)}</div><p class="about" id="aboutarmy">${about(army)}</p>
+  <h2>Enemy army</h2><div class="opts two" id="foe">${armyButtons(foeArmy)}</div><p class="about" id="aboutfoe">${about(foeArmy)}</p>
   <h2>Battlefield</h2><div class="opts" id="maps">${S.MAPS.map((a, i) => `<button data-i="${i}" aria-pressed="${i === map}">${a.name}<small>${a.note}</small></button>`).join('')}</div>
   <button class="go" id="start">Start battle</button>
   <details><summary>How to play</summary><ol><li>Tap a regiment, then tap ground to march or an enemy to charge. Give order shows the chance it is obeyed.</li><li>Each further order to the same regiment is less likely to work. A failed order silences that captain until next turn, so give the vital ones first.</li><li>Enemies within ${S.FREE} paces can be charged once without an order.</li><li>Then you shoot, then charges are fought. Hit flanks and rears: most of the victim cannot fight back.</li><li>Win a bout and you may press for extra dice, or hold and stay in line. Friends close behind add to your result.</li><li>Destroy four of the eight enemy regiments, or lead on points after turn ${S.TURNS}.</li></ol><p>Hills and copses protect defenders. Riders and engines cannot enter copses. Drag to pan; use the buttons, wheel or right-drag for the camera.</p></details>
   <p>${best.get() ? `Best score ${best.get()}. ` : ''}<a href="../">All experiments</a></p>`;
-  for (const [id, set] of [['#army', i => me = i], ['#maps', i => map = i]]) $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; set(+b.dataset.i); $(id).querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); };
+  for (const [id, set] of [['#army', i => $('#aboutarmy').textContent = about(army = i)], ['#foe', i => $('#aboutfoe').textContent = about(foeArmy = i)], ['#maps', i => map = i]]) $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; set(+b.dataset.i); $(id).querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); };
   $('#start').onclick = start; $('#menu').scrollTop = 0;
 }
 async function start() {
-  const id = ++run; g = S.newGame({ seed: crypto.getRandomValues(new Uint32Array(1))[0], map }); view.load(g, me);
+  const id = ++run; g = S.newGame({ seed: crypto.getRandomValues(new Uint32Array(1))[0], map, armies: [army, foeArmy] }); view.load(g, me);
   sel = cap = plan = capMode = null; wide = false; mode = 'move'; $('#menu').hidden = true; $('#hud').hidden = false;
   if (g.active !== me) await foeTurn(id); else { busy = false; ui(); toast('Your orders. Tap a regiment.'); }
 }
@@ -90,7 +93,7 @@ async function melee(id) {
     }
     if (S.checkEnd(g)) return finish();
   }
-  const mended = S.endTurn(g); view.sync(); if (g.phase === 'over') return finish(); if (mended.length && g.active !== me && me === 1) toast(`${mended.length} regiment${mended.length > 1 ? 's' : ''} mended.`);
+  const mended = S.endTurn(g); view.sync(); if (g.phase === 'over') return finish(); if (mended.length && g.active !== me) toast(`${mended.length} regiment${mended.length > 1 ? 's' : ''} mended.`);
   if (g.active === me) { busy = false; ui(); toast(`Turn ${g.turn}. Your orders.`); } else foeTurn(id);
 }
 const choose = m => new Promise(res => { ask = { m, res: v => { ask = null; ui(); res(v); } }; ui(); });

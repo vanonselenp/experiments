@@ -23,6 +23,24 @@ test('automatic battles finish on every map with legal positions', () => {
   console.log({ wins, broken });
   assert.ok(wins[0] >= 15 && wins[1] >= 15, 'neither army dominates');
 });
+test('every pairing of armies finishes and lines are complete', () => {
+  for (let a = 0; a < S.ARMIES.length; a++) for (let b = 0; b < S.ARMIES.length; b++) {
+    const g = S.newGame({ seed: a * 7 + b, map: (a + b) % 3, armies: [a, b] });
+    assert.equal(g.regs.length, 16); assert.ok(g.regs.every(r => S.typ(r) && r.hp > 0));
+    for (let i = 0; i < 16 && g.phase !== 'over'; i++) S.autoTurn(g);
+    assert.equal(g.phase, 'over');
+  }
+});
+test('army traits change the rules they describe', () => {
+  const g = S.newGame({ armies: [S.BELL, S.MOTH] }), far = { side: 0, x: 60, z: 32 }, r = g.regs[1];
+  const bell = S.chance(g, far, r); r.army = S.FEN; assert.ok(bell > S.chance(g, far, r));
+  const m = g.regs.find(k => k.type === 'moths'); g.regs = [m]; Object.assign(m, { x: 0, z: 0 }); g.terrain = [{ kind: 'copse', x: 0, z: 10, r: 6 }];
+  assert.ok(S.fits(g, m, { x: 0, z: 10, a: 0 })); m.army = S.FEN; assert.equal(S.fits(g, m, { x: 0, z: 10, a: 0 }), false);
+  const hits = army => { let n = 0; for (let s = 0; s < 200; s++) { const k = clash('fowlers', 'sherds'); k.regs[0].z = 20; k.regs[1].army = army; k.rng = s * 31; k.phase = 'volley'; n += S.shoot(k, ...k.regs).hits; } return n; };
+  assert.ok(hits(S.HEDGE) < hits(S.KILN));
+  const dealt = army => { let n = 0; for (let s = 0; s < 200; s++) { const k = clash('lancers', 'sherds'); k.regs[1].army = army; k.rng = s * 31; S.order(k, null, k.regs[0], { kind: 'charge', target: k.regs[1].id }); k.phase = 'melee'; n += S.bout(k, S.nextMelee(k)).wounds[0]; } return n; };
+  assert.ok(dealt(S.SHELL) < dealt(S.KILN));
+});
 test('the same seed replays identically', () => {
   const run = () => { const g = S.newGame({ seed: 9, map: 1 }); while (g.phase !== 'over') S.autoTurn(g); return JSON.stringify(g); };
   assert.equal(run(), run());
@@ -51,7 +69,7 @@ test('copses block bows, not mortars; mire slows only the Kilnborn', () => {
   const g = clash('fowlers', 'sherds'); g.regs[0].z = 20; g.terrain = [{ kind: 'copse', x: 0, z: 10, r: 4 }];
   assert.equal(S.canShoot(g, g.regs[0], g.regs[1]), false); g.regs[0].type = 'mortar'; assert.ok(S.canShoot(g, g.regs[0], g.regs[1]));
   g.regs[0].x = 40; g.terrain = [{ kind: 'mire', x: 0, z: 8, r: 20 }];
-  assert.ok(S.planMove(g, g.regs[1], 0, 30).len <= 7); g.regs[1].side = 0; assert.equal(S.planMove(g, g.regs[1], 0, 30).len, 11);
+  assert.ok(S.planMove(g, g.regs[1], 0, 30).len <= 7); g.regs[1].army = 0; assert.equal(S.planMove(g, g.regs[1], 0, 30).len, S.typ(g.regs[1]).move);
 });
 test('losing half an army ends the battle', () => {
   const g = S.newGame(); g.regs.filter(r => r.side === 1).slice(0, 4).forEach(r => r.hp = 0);
