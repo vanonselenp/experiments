@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#231c26">
+<meta name="description" content="Lead a mercenary company paid by the burning candle. Real-time battles with pause, hired regiments and four schools of magic.">
+<link rel="icon" href="data:,">
+<title>Candlewage · Experiments</title>
+<style>
+:root{--ink:#f4e8c8;--dim:#c3b3ae;--bg:rgba(35,28,38,.93);--line:rgba(244,232,200,.2);--go:#ffc247;--red:#c8473c;--foe:#ff8a66;--t:max(10px,env(safe-area-inset-top));--b:max(8px,env(safe-area-inset-bottom));--s:max(10px,env(safe-area-inset-left),env(safe-area-inset-right))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#231c26;color:var(--ink);font:500 15px/1.42 Optima,Candara,"Noto Sans",system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+h1,h2,h3{font-family:"Hoefler Text",Baskerville,"Palatino Linotype",Palatino,Georgia,serif;font-weight:700;margin:0;line-height:1.1}
+button{font:inherit;color:inherit;min-height:44px;padding:7px 13px;border:1px solid var(--line);background:rgba(244,232,200,.07);border-radius:3px;cursor:pointer;touch-action:manipulation}
+button:hover{background:rgba(244,232,200,.16)}button:disabled{opacity:.42;cursor:default}button:focus-visible,a:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.go{background:var(--go);color:#231c26;border-color:var(--go);font-weight:700}.go:hover{background:#ffd06e}[aria-pressed=true]{border-color:var(--go);box-shadow:inset 0 0 0 1px var(--go)}a{color:var(--go)}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}.tag{position:absolute;left:0;top:0;width:44px;padding:2px;background:rgba(25,18,30,.85)}.tag i{display:block;height:4px;transform-origin:left}.tag .h{transform:scaleX(var(--h));background:#ffd27a}.tag.s1 .h{background:var(--foe)}.tag .m{height:2px;margin-top:2px;transform:scaleX(var(--m));background:#cfd8ff}.tag.rout{opacity:.55}.tag.rout::after{content:"Fleeing";position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-size:12px}
+#top{position:fixed;top:var(--t);left:var(--s);right:var(--s);display:flex;justify-content:space-between;align-items:start;gap:10px;pointer-events:none}#top>*{background:var(--bg);border-radius:3px;pointer-events:auto}#goal{padding:8px 12px;max-width:300px}#goal b{display:block}#goal span{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}#cam{display:flex;flex-direction:column}#cam button{width:44px;padding:0;border:0;background:none;font-size:20px}
+#toast{position:fixed;left:50%;top:calc(var(--t) + 76px);transform:translateX(-50%);background:var(--bg);padding:8px 14px;border-radius:3px;text-align:center;max-width:min(420px,calc(100vw - 130px));width:max-content;opacity:0;transition:opacity .2s;pointer-events:none}#toast.on{opacity:1}
+#bar{position:fixed;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(820px,calc(100vw - 16px));background:var(--bg);border-radius:4px;padding:8px}
+#info{min-height:21px;margin:0 3px 6px;font-size:14px;color:var(--dim)}#info b{color:var(--ink)}#acts,#spells{display:flex;gap:6px;margin-bottom:6px}#acts button,#spells button{flex:1;padding:5px 4px;line-height:1.15}#spells small{display:block;font-size:12px;opacity:.8}
+#cards{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px}#cards button{min-width:0;min-height:48px;padding:5px 6px 6px;text-align:left;font-size:13px;line-height:1.15;position:relative;overflow:hidden}#cards button i{display:block;height:4px;margin-top:4px;background:#ffd27a;transform:scaleX(var(--h));transform-origin:left}#cards button i+i{height:2px;margin-top:2px;background:#cfd8ff;transform:scaleX(var(--m))}#cards button i+i+i{background:#ff9a5a;transform:scaleX(var(--p))}#cards .out{opacity:.35}#cards .flee{border-color:var(--red)}#cards span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#page{position:fixed;inset:0;overflow:auto;touch-action:pan-y;padding:max(24px,var(--t)) max(20px,var(--s)) 32px;background:linear-gradient(90deg,rgba(35,28,38,.97),rgba(35,28,38,.9) 560px,rgba(35,28,38,.25) 1000px)}#page.full{background:rgba(35,28,38,.93)}
+.col{max-width:520px}.wide{max-width:1080px;margin:auto}h1{font-size:clamp(46px,11vw,82px);color:var(--ink)}.wide h1,.story h1{font-size:clamp(32px,6vw,46px)}p{margin:0 0 13px}.col>.go{margin:6px 8px 14px 0;font-size:17px;padding:10px 22px}
+.story dl{margin:20px 0}.story dt{color:var(--go);font-size:14px;margin-top:13px}.story dd{margin:0;font-size:17px;line-height:1.4}.sub{color:var(--dim);margin:6px 0 0}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:18px}.purse{font-size:20px;color:var(--go);font-variant-numeric:tabular-nums}
+.camp{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px}.camp h2{font-size:23px;margin:0 0 9px}.unit{border-top:1px solid var(--line);padding:11px 0}.unit header{display:flex;justify-content:space-between;gap:10px;align-items:start}.unit h3{font-size:18px}.unit small,.job small,.hire small{color:var(--dim);display:block;font-size:13px}.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.row button{font-size:14px;padding:5px 10px}.bar{height:4px;background:rgba(244,232,200,.14);margin-top:7px}.bar i{display:block;height:100%;background:#ffd27a}.bar.x i{background:#9fb4ff}
+.job{display:block;width:100%;text-align:left;margin-bottom:8px;padding:11px 13px}.job b,.hire b{font-size:16px}.hire{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0}.hire button{flex:none;min-width:92px;font-size:14px}.perk{background:rgba(255,194,71,.1);padding:9px 11px;margin-top:8px;border-radius:3px}.perk button{display:block;width:100%;text-align:left;margin-top:6px}
+summary{cursor:pointer;padding:10px 0;font-weight:700}ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:5px}
+@media(max-width:760px){.camp{grid-template-columns:minmax(0,1fr)}#page{background:rgba(35,28,38,.92)}#toast{max-width:calc(100vw - 24px);top:calc(var(--t) + 196px)}#cards{grid-template-columns:repeat(min(var(--n),4),1fr)}#goal{max-width:235px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+<canvas id="c" aria-label="Battlefield"></canvas><div id="labels"></div>
+<div id="hud" hidden>
+  <div id="top"><div id="goal"></div><div id="cam"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="rot" aria-label="Turn camera">↻</button><button id="quit" aria-label="Withdraw">×</button></div></div>
+  <div id="toast" role="status"></div>
+  <div id="bar"><div id="info"></div><div id="spells" hidden></div><div id="acts"><button data-a="pause" class="go">Begin</button><button data-a="speed">Speed 1×</button><button data-a="all">Select all</button><button data-a="hold">Hold</button></div><div id="cards"></div></div>
+</div>
+<main id="page"><div class="col"><p>Lighting the candle…</p></div></main>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module">
+import('./game.mjs').catch(e=>{console.error(e);document.querySelector('#page').innerHTML='<div class="col"><h1>Candlewage</h1><p>The battlefield could not start. This game needs WebGL 2; try a current browser with hardware acceleration on.</p><a href="../">Back to experiments</a></div>'});
+</script>
+</html>
