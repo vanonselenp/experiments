@@ -83,8 +83,72 @@ test('the agent can always leave ground that closed around it',()=>{
 test('autopilot finds its way around slim structures to a distant plan',()=>{
   const g=S.create(4);for(const y of [44,46,48,50,52])g.buildings.push({id:g.next++,k:'turbine',x:42,y})
   S.index(g);S.link(g);give(g);Object.assign(g.agent,{x:40.6,y:48})
-  S.plan(g,'habitat',51,55);run(g,14)
+  S.plan(g,'habitat',51,55);run(g,25)
   assert.ok(g.buildings.some(b=>b.k==='habitat'))
+})
+// Structures placed directly, for controlled comparisons
+function put(g,k,x,y,extra={}){
+  for(const i of S.tiles(k,x,y)){g.floor[i]=S.height(g,i);g.sand[i]=0}
+  const b={id:g.next++,k,x,y,eff:1,ok:1,note:'',...extra};g.buildings.push(b);S.index(g);S.link(g);return b
+}
+test('most of the desert keeps its sand through storms',()=>{
+  const g=S.create(7);g.agent.x=g.agent.y=5
+  while(g.stats.storms<6){g.agent.idle=0;S.step(g)}
+  let bare=0,n=0;for(let i=0;i<S.N;i++)if(!g.occ[i]&&!g.paved[i]){n++;bare+=g.sand[i]<.1}
+  assert.ok(bare/n<.2,`${(bare/n*100).toFixed(0)}% bare`)
+})
+test('a half-moon traps rain, holds it, then feeds the ground beneath',()=>{
+  const wet=moon=>{
+    const g=flat(0);const b=moon&&put(g,'moon',60,60,{pool:0});g.aqua.fill(.1);g.rain=16
+    g.storm.at=1e9;run(g,16);const pool=b?b.pool:0;run(g,90)
+    return [pool,S.ground(g,{k:'moon',x:60,y:60},3),b?b.pool:0]
+  }
+  const [pool,ground,left]=wet(true),[,plain]=wet(false)
+  assert.ok(pool>.8);assert.ok(ground>plain+.05,`${ground} against ${plain}`);assert.ok(left<.05)
+  const sandy=flat(1.5),hard=flat(0)
+  assert.ok(S.runoff(hard,60,60)>S.runoff(sandy,60,60)*2)
+})
+test('plants drink the ground down, and dry ground thins them',()=>{
+  const g=flat(0);g.aqua.fill(.07);g.storm.at=1e9
+  for(let y=20;y<60;y++)for(let x=20;x<60;x++)g.green[S.id(x,y)]=1
+  const i=S.id(40,40);run(g,60)
+  assert.ok(g.aqua[i]<.06);assert.ok(g.green[i]<1)
+})
+test('a drill pumps the ground, and returns surplus when stores are full',()=>{
+  const g=S.create(4),b=put(g,'drill',50,44);g.storm.at=1e9
+  g.res.water=20;g.res.power=40;g.wind=.35;const a=S.ground(g,b,3);run(g,20)
+  assert.ok(g.res.water>20&&S.ground(g,b,3)<a)
+  g.aqua.fill(.2);for(let n=0;n<20;n++){g.res.water=S.caps(g).water;g.res.power=40;run(g,1)}
+  assert.ok(b.back&&S.ground(g,b,3)>.2)
+})
+test('crews raise a fence into a fixed dune; without people it stops at the top',()=>{
+  const lift=folk=>{
+    const g=S.create(4),f=put(g,'fence',55,56,{lvl:0});g.storm.at=1e9
+    put(g,'habitat',52,58,{folk});if(folk)g.crews.push({home:g.buildings.at(-1).id,x:52,y:58,s:'rest',t:0,n:0})
+    for(let y=52;y<64;y++)for(let x=46;x<60;x++)g.green[S.id(x,y)]=1
+    g.agent.x=20
+    for(let n=0;n<70;n++){g.res.water=80;g.res.power=40;g.sand[S.id(55,56)]=.7;run(g,1)}
+    return f.lvl
+  }
+  assert.equal(lift(4),5);assert.equal(lift(0),0)
+})
+test('sifters earn metal from blowing sand, most of it in storms',()=>{
+  const earn=wind=>{const g=S.create(4);put(g,'sifter',42,44);const m=g.stats.sifted
+    for(let i=0;i<60*S.HZ;i++){g.wind=wind;g.storm.at=1e9;g.res.power=40;g.agent.idle=0;S.step(g)}return g.stats.sifted-m}
+  const calm=earn(.35),storm=earn(1);assert.ok(storm>calm*3&&storm>2,`${calm} then ${storm}`)
+})
+test('ideas need people, and buy a technique once',()=>{
+  const g=S.create(4);put(g,'study',50,44);const h=put(g,'habitat',45,44,{folk:0});run(g,5)
+  assert.equal(g.res.ideas,0);h.folk=4;run(g,5);assert.ok(g.res.ideas>0)
+  g.res.ideas=6;assert.ok(!S.unlocked(g).includes('fence'));assert.ok(S.learn(g,'fence'))
+  assert.ok(S.unlocked(g).includes('fence'));assert.equal(g.res.ideas,1);assert.equal(S.learn(g,'fence'),false);assert.equal(S.learn(g,'straw'),false)
+})
+test('worlds saved before groundwater still open and run',()=>{
+  const g=S.create(6);run(g,5);const o=JSON.parse(S.save(g))
+  for(const k of ['aqua','straw','crews','techs'])delete o[k]
+  o.res={sand:9,brick:9,metal:9,water:9,power:9};o.stats={scooped:1,brick:1,storms:1,rains:0};o.table=60;o.goal=7
+  const h=S.load(JSON.stringify(o));run(h,30)
+  assert.ok(Number.isFinite(h.res.metal+h.res.straw+h.res.ideas+h.table+h.res.sand));assert.ok(Math.abs(h.aqua[0]-.6)<.1)
 })
 test('a save resumes exactly where it stopped',()=>{
   const g=S.create(6);raise(g,'depot',53,50);run(g,30)

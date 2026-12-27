@@ -1,4 +1,4 @@
-import {create,step,save,load,plan,erase,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,BUILD,GOALS,clamp} from './sim.mjs'
+import {create,step,save,load,plan,erase,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,BUILD,GOALS,TECHS,learn,runoff,count,clamp} from './sim.mjs'
 import {createView,YAW} from './view.mjs'
 
 const $=s=>document.querySelector(s),{sin,cos,PI,floor,round,hypot,max,min,abs}=Math
@@ -38,24 +38,26 @@ function hum(){
 }
 
 // ───────────── HUD ─────────────
-const RES=[['sand','Sand'],['brick','Brick'],['metal','Metal'],['water','Water'],['power','Power'],['folk','People'],['green','Green']]
+const RES=[['sand','Sand'],['brick','Brick'],['metal','Metal'],['water','Water'],['power','Power'],['straw','Straw'],['ideas','Ideas'],['folk','People'],['green','Green']]
 $('#res').innerHTML=RES.map(([k,n])=>`<span data-k="${k}">${n} <b>0</b></span>`).join('')
 const chips=Object.fromEntries([...$('#res').children].map(e=>[e.dataset.k,e]))
 const put=(e,s)=>{if(e.textContent!==s)e.textContent=s}
 let toastUntil=0
 function toast(s,secs=4){if(!s)return;put($('#toast'),s);$('#toast').classList.add('on');toastUntil=performance.now()+secs*1000}
-const costText=k=>{const [b,m,w]=KINDS[k].cost;return [b&&`${b} brick`,m&&`${m} metal`,w&&`${w} water`].filter(Boolean).join(', ')}
+const costText=k=>{const [b,m,w,s,t]=KINDS[k].cost;return [b&&`${b} brick`,m&&`${m} metal`,w&&`${w} water`,s&&`${s} sand`,t&&`${t} straw`].filter(Boolean).join(', ')}
 let shown=''
 function bar(){
-  const list=unlocked(g),sig=list.join()
+  const list=unlocked(g),study=count(g,'study')>0,sig=list.join()+study
   if(sig!==shown){
     shown=sig;const order=BUILD.filter(k=>list.includes(k))
     $('#bar').innerHTML=order.map((k,i)=>`<button data-k="${k}" aria-pressed="false"><img src="${pictures[k]}" alt="">${KINDS[k].name}${i<9?`<kbd>${i+1}</kbd>`:''}</button>`).join('')+
-      (order.length?'<button data-k="erase" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>Recycle<kbd>X</kbd></button>':'')
+      (order.length?'<button data-k="erase" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>Recycle<kbd>X</kbd></button>':'')+
+      (study?'<button data-k="learn"><svg viewBox="0 0 24 24"><path d="M4 6c3-1 6-1 8 1 2-2 5-2 8-1v12c-3-1-6-1-8 1-2-2-5-2-8-1ZM12 7v12"/></svg>Learn<kbd>L</kbd></button>':'')
   }
   for(const b of $('#bar').children){
     const k=b.dataset.k;b.setAttribute('aria-pressed',ui.tool===k)
-    if(k!=='erase')b.classList.toggle('poor',!afford(g,k))
+    if(k==='learn')b.classList.toggle('ready',Object.keys(TECHS).some(t=>!g.techs.includes(t)&&g.res.ideas>=TECHS[t].cost))
+    else if(k!=='erase')b.classList.toggle('poor',!afford(g,k))
   }
 }
 let infoSig=''
@@ -64,12 +66,12 @@ function info(){
   if(ui.tool==='erase')html='<strong>Recycle</strong><p>Tap or drag to cancel plans and remove structures. You get everything back.</p>'
   else if(ui.tool){
     const k=KINDS[ui.tool],bad=ui.hover&&why(g,ui.tool,...ui.hover)
-    html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${k.text}</p>`
+    html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${ui.tool==='moon'&&ui.hover&&!bad?`<em>Catches ${round(runoff(g,...ui.hover)*100)}% here.</em> `:''}${k.text}</p>`
   } else if(ui.picked){
     const b=ui.picked,k=KINDS[b.k]
     if(!g.byId.has(b.id))ui.picked=null
     else {
-      const does=b.k==='turbine'||b.k==='solar'?`Making ${(b.run||0).toFixed(1)} power`:b.k==='habitat'?`${floor(b.folk)} of 4 people`:b.k==='battery'?`${round(g.res.power)} of ${caps(g).power} power stored`:b.k==='drill'?`Water table ${round(g.table)}%`:b.k==='core'?`Making ${g.flow.made.toFixed(1)}, using ${g.flow.used.toFixed(1)} power`:b.run>.05?'Working':''
+      const does=b.k==='turbine'||b.k==='solar'?`Making ${(b.run||0).toFixed(1)} power`:b.k==='habitat'?`${floor(b.folk)} of 4 people`:b.k==='battery'?`${round(g.res.power)} of ${caps(g).power} power stored`:b.k==='drill'?`${b.back?'Storing surplus. ':''}Ground ${round((b.wet||0)*100)}% full`:b.k==='moon'?`${round(b.pool*100)}% full, ground ${round((b.wet||0)*100)}%`:b.k==='fence'?(b.lvl>=5?'Dune is fixed':`Raised ${b.lvl} of 5`):b.k==='sifter'?`${((b.rate||0)*60).toFixed(1)} metal a minute`:b.k==='study'?`${((b.rate||0)*60).toFixed(1)} ideas a minute, ${b.pupils||0} people`:b.k==='core'?`Making ${g.flow.made.toFixed(1)}, using ${g.flow.used.toFixed(1)} power`:b.run>.05?'Working':''
       html=`<strong>${k.name}</strong><span class="cost">${does}</span><p>${b.note?`<em class="bad">${b.note}.</em> `:''}${k.text}</p>`
     }
   }
@@ -80,14 +82,14 @@ const clock=s=>`${floor(s/60)}:${String(floor(s%60)).padStart(2,'0')}`
 const bearing=a=>{const x=cos(a)*cos(YAW)-sin(a)*sin(YAW),y=cos(a)*sin(YAW)+sin(a)*cos(YAW);return Math.atan2(x,-y*.76)*180/PI}
 function hud(){
   const r=g.res,c=caps(g)
-  for(const k of ['sand','brick','metal','water','power']){
+  for(const k of ['sand','brick','metal','water','power','straw','ideas']){
     put(chips[k].lastChild,String(floor(r[k])));chips[k].classList.toggle('full',k!=='power'&&r[k]>=c[k]-.5)
     chips[k].title=`${floor(r[k])} of ${c[k]}`
   }
   chips.power.classList.toggle('low',g.flow.used>0&&g.flow.sat<.7)
   chips.water.classList.toggle('low',r.water<2&&g.goal>3)
   put(chips.folk.lastChild,String(g.people));put(chips.green.lastChild,String(g.greens))
-  chips.folk.hidden=g.goal<4;chips.green.hidden=g.goal<3
+  chips.folk.hidden=g.goal<4;chips.straw.hidden=g.goal<5;chips.ideas.hidden=g.goal<5;chips.green.hidden=g.goal<3
   const q=GOALS[g.goal]
   if(q){const [a,b]=q.now(g);put($('#goal span'),b>1?`${q.text} (${min(b,floor(a))}/${b})`:q.text);$('#goal i').style.setProperty('--p',clamp(a/b,0,1))}
   else {put($('#goal span'),`The ground holds. ${g.stats.storms} storms weathered.`);$('#goal i').style.setProperty('--p',1)}
@@ -99,6 +101,9 @@ function hud(){
   $('#paused').hidden=!ui.paused||ui.title
   $('#pause').setAttribute('aria-pressed',ui.paused);$('#speed').setAttribute('aria-pressed',ui.speed>1);put($('#speed'),ui.speed+'×')
   bar();info()
+  // Narrow screens stack the storm panel under however many lines the goal takes
+  const under=innerWidth<=620?`${$('#left').getBoundingClientRect().bottom+6}px`:''
+  $('#right').style.top=$('#paused').style.top=under
   if(performance.now()>toastUntil)$('#toast').classList.remove('on')
 }
 // Edge markers point to what matters beyond the horizon
@@ -107,7 +112,7 @@ function markers(){
   const list=[]
   const far=(x,y)=>hypot(x-g.agent.x,y-g.agent.y)
   if(far(48,48)>14)list.push([48,48,'Hearth','home'])
-  if(g.goal>=5)for(const c of g.cisterns)if(!c.on)list.push([c.x,c.y,c.linked?'Clear the sand':'Old Cistern',''])
+  if(g.goal>=6)for(const c of g.cisterns)if(!c.on)list.push([c.x,c.y,c.linked?'Clear the sand':'Old Cistern',''])
   if(g.res.metal<16&&g.goal>=1&&g.wrecks.length){const w=g.wrecks.reduce((a,b)=>far(a.x,a.y)<far(b.x,b.y)?a:b);list.push([w.x,w.y,'Wreck','scrap'])}
   marks.forEach((e,i)=>{
     const m=ui.title?null:list[i];e.hidden=!m;if(!m)return
@@ -126,7 +131,7 @@ function choose(k){
   $(`#bar [data-k="${ui.tool}"]`)?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})
 }
 const setPause=v=>{ui.paused=v;if(!v)view.pan=[0,0]}
-const PAINT=['wall','pave','plant','erase']
+const PAINT=['wall','pave','plant','fence','straw','erase']
 const tileAt=e=>{
   const p=view.pick(e.clientX,e.clientY-(e.pointerType==='touch'&&!PAINT.includes(ui.tool)?34:0));if(!p)return null
   const o=ui.tool&&ui.tool!=='erase'?(KINDS[ui.tool].size-1)/2:0
@@ -177,7 +182,7 @@ canvas.addEventListener('contextmenu',e=>{e.preventDefault();ui.tool=ui.picked=n
 for(const n of ['touchstart','touchmove'])canvas.addEventListener(n,e=>e.preventDefault(),{passive:false})
 document.addEventListener('gesturestart',e=>e.preventDefault())
 canvas.addEventListener('wheel',e=>{e.preventDefault();view.zoom*=Math.exp(clamp(e.deltaY,-80,80)*.002)},{passive:false})
-$('#bar').addEventListener('click',e=>{const b=e.target.closest('button');if(b){wake();choose(b.dataset.k)}})
+$('#bar').addEventListener('click',e=>{const b=e.target.closest('button');if(b){wake();b.dataset.k==='learn'?lessons():choose(b.dataset.k)}})
 $('#pause').onclick=()=>{wake();setPause(!ui.paused)}
 $('#speed').onclick=()=>{ui.speed=ui.speed>1?1:3}
 $('#zoom').onclick=()=>{view.zoom=view.zoom>1.3?.7:view.zoom>.9?1.5:1}
@@ -190,10 +195,11 @@ addEventListener('keydown',e=>{
   if(e.repeat)return
   if(e.code==='Space'||e.code==='KeyP'){e.preventDefault();setPause(!ui.paused)}
   else if(e.code==='KeyF')$('#speed').click()
+  else if(e.code==='KeyL'){if(count(g,'study'))lessons()}
   else if(e.code==='KeyZ')$('#zoom').click()
   else if(e.code==='KeyX'){if($('#bar [data-k=erase]'))choose('erase')}
   else if(e.code==='Escape'){if(ui.tool||ui.picked)ui.tool=ui.picked=null;else menu();e.preventDefault()}
-  else if(/^Digit[1-9]$/.test(e.code)){const b=$('#bar').children[+e.code[5]-1];if(b&&b.dataset.k!=='erase')choose(b.dataset.k)}
+  else if(/^Digit[1-9]$/.test(e.code)){const b=$('#bar').children[+e.code[5]-1];if(b&&!['erase','learn'].includes(b.dataset.k))choose(b.dataset.k)}
 })
 addEventListener('keyup',e=>held.delete(e.code))
 addEventListener('blur',()=>{held.clear();press=null;stick.on=false;stick.x=stick.y=0;$('#stick').hidden=true})
@@ -229,6 +235,13 @@ function menu(){
   open(`<h2>N!ore</h2><p>${g.greens} green tiles, ${g.people} people, ${g.stats.storms} storms weathered. Progress saves on this device.</p>${HOW}
     <div class="acts"><button class="go" data-a="go">Resume</button><button data-a="sound">Sound ${muted?'off':'on'}</button><button data-a="new">Start over</button><a href="../">All experiments</a></div>`,
     a=>{if(a==='sound'){muted=!muted;store.set(PREFS,muted?'off':'on');wake();menu()}else if(a==='new')again();else close()})
+}
+function lessons(){
+  const row=([k,t])=>{const has=g.techs.includes(k),can=g.res.ideas>=t.cost
+    return `<li><div><strong>${t.name}</strong><p>${t.text}</p></div>${has?'<span>Learned</span>':`<button data-a="${k}" ${can?'':'disabled'}>${t.cost} ideas</button>`}</li>`}
+  open(`<h2>Learn</h2><p>${floor(g.res.ideas)} ideas. People near a Study find more, faster beside grass, trees, half-moons, fences and cisterns.</p>
+    <ul class="learn">${Object.entries(TECHS).map(row).join('')}</ul><div class="acts"><button class="go" data-a="go">Back to work</button></div>`,
+    a=>{if(a==='go')return close();if(learn(g,a)){chord(392,523,659);lessons()}})
 }
 function again(){
   open('<h2>Start over?</h2><p>The desert takes back this world, and its save is erased.</p><div class="acts"><button class="go" data-a="yes">Start over</button><button data-a="no">Keep this world</button></div>',

@@ -14,9 +14,15 @@ Wind never stops. Calm creeps, forecast storms surge.
   structures first, then gather. Storms uncover new wrecks.
 - **Power:** turbines surge in storms; solar works by day; cells store both.
 - **Water:** condensers draw from air, drills from a finite water table.
-  Greenery refills the table and eventually brings rain.
+  Plants drink from it. Rain, half-moons, cisterns and surplus stores refill it.
+- **Trap rain:** showers follow storms and mostly run off. Half-moons catch them
+  best beside bare hard ground, hold a pool and soak the ground below.
 - **Grow:** irrigators sow and water land. Mature plants need no help, catch
   sand and spread. Habitats near greenery bring people, who tend it faster.
+- **Work together:** every two people form a crew that raises fences, relays
+  straw and clears seedlings within 12 tiles. They choose their own work.
+- **Learn:** people near a Study earn ideas, the only way to unlock fences,
+  straw grids, sifters and better crews. Sifters give metal without wrecks.
 - **Expand:** relays carry the network out to three buried Old Cisterns.
 
 ## Controls
@@ -38,4 +44,4 @@ round-trip, and a scripted player that reaches people. Desktop and portrait
 touch, resize, WebGL failure message, install and offline reload.
 
 ## Out of scope
-Combat, belts, research, procedural maps, multiplayer, direct drone orders.
+Combat, belts, a deeper technique tree, procedural maps, multiplayer, direct drone orders.

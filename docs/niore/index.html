@@ -50,6 +50,8 @@
   #bar svg{padding:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
   #bar button[aria-pressed=true]{background:var(--ink);color:#2a1d15}
   #bar .poor img{opacity:.42}#bar .poor{color:var(--dim)}
+  #bar .ready{color:var(--hot)}#bar [data-k=learn]{order:-1}
+  @media(min-width:900px){#bar button{flex:0 1 66px;min-width:0}#bar img{max-width:100%;object-fit:contain}}
   #bar kbd{position:absolute;left:7px;top:4px;font:600 11px system-ui;opacity:.6}
   @media(hover:none){#bar kbd{display:none}}
   #toast{left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);text-align:center;font-size:19px;font-weight:600;text-shadow:0 1px 12px rgba(40,20,8,.75),0 1px 2px rgba(40,20,8,.7);opacity:0;transition:opacity .5s}
@@ -65,6 +67,7 @@
   dialog h1{font-size:60px;line-height:1;margin:0 0 14px;font-weight:600;letter-spacing:-.03em}dialog h1 b{color:var(--hot);font-weight:600}
   dialog h2{font-size:26px;line-height:1.15;margin:0 0 10px;font-weight:600}
   dialog p{margin:0 0 12px;color:#f0dec0}dialog dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 16px}dt{font-weight:600}dd{margin:0;color:var(--dim)}
+  .learn{list-style:none;margin:0;padding:0}.learn li{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.learn p{margin:0;color:var(--dim)}.learn button{min-height:44px;padding:0 14px;border-radius:8px;background:var(--hot);color:#2a1408;font-weight:600}.learn button:disabled{background:none;border:1px solid var(--line);color:var(--dim)}.learn span{color:var(--sea)}
   .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.acts button,.acts a{min-height:46px;padding:0 18px;border-radius:8px;border:1px solid var(--line);font-weight:600;color:inherit;text-decoration:none;display:grid;place-items:center}
   .acts .go{background:var(--hot);border-color:var(--hot);color:#2a1408}
   @media(max-width:620px){#left{width:calc(100vw - 24px)}#res{padding-right:12px;gap:2px 10px}#res b{font-size:15px}
