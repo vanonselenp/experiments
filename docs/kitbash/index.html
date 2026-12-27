@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Kitbash · Experiments</title>
+<style>
+  :root{--card:#f3e7c9;--ink:#2a2619;--olive:#4d5f2f;--red:#b8392c;--gold:#e8bd4e;--head:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#2c2a20;color:var(--ink);font:15px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hud{pointer-events:none}
+  [hidden]{display:none!important}
+  .screen{position:fixed;inset:0;overflow:auto;padding:clamp(16px,4vh,44px) clamp(16px,4vw,60px)}
+  .screen.dim{background:rgba(24,22,14,.62);display:grid;place-items:center}
+  .panel{width:min(520px,100%);background:var(--card);padding:26px 28px;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  .dim .panel{width:min(600px,100%)}
+  h1,h2,h3{font-family:var(--head);font-weight:400;margin:0;line-height:1}
+  h1{font-size:clamp(58px,8vw,104px);color:var(--red);transform:rotate(-3deg);transform-origin:0 100%;margin:0 0 14px;letter-spacing:.01em}
+  h2{font-size:36px;margin-bottom:6px} h3{font-size:19px;margin:18px 0 8px}
+  p{margin:0 0 10px;max-width:60ch} .muted{color:#675f45}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .go{font-family:var(--head);font-size:23px;background:var(--olive);color:#fff8e2;border:0;border-radius:4px;padding:11px 22px 12px;margin:8px 8px 0 0}
+  .go:hover{background:#5e7439}.go.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.go.alt:hover{background:#e4d5ae}
+  button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+  a{color:inherit}.back{display:inline-block;margin-bottom:14px}
+  .screen:not(.dim)>.back{color:#fff8e2;background:rgba(42,38,25,.75);padding:4px 10px;border-radius:4px}
+  .gear{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .gear button{text-align:left;background:#e9dab2;border:2px solid transparent;border-radius:4px;padding:8px 10px;line-height:1.3}
+  .gear button:hover:not(:disabled){background:#f8eed2}.gear button:disabled{cursor:default}
+  .gear .on{border-color:var(--olive);background:#dfe3b4}.gear .poor{background:none;box-shadow:inset 0 0 0 1px #cdbb8a}
+  .gear b{display:block}.gear small{display:block;color:#5b5339;font-size:13px}.gear i{font-style:normal;float:right;font-weight:700;color:var(--red)}
+  .bits{float:right;font-family:var(--head);font-size:22px;color:var(--red)}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 6px}dt{font-weight:700;white-space:nowrap}dd{margin:0}
+  kbd{font:700 13px/1 inherit;font-family:inherit;background:var(--ink);color:var(--card);border-radius:3px;padding:3px 6px;display:inline-block}
+  label{display:flex;gap:8px;align-items:center;margin:8px 0}
+  #phone{display:none}
+  @media (hover:none) and (pointer:coarse){#phone{display:block;color:var(--red);font-weight:700}}
+  @media (max-width:560px){.gear{grid-template-columns:1fr}.panel{padding:18px}}
+</style>
+<canvas id="view"></canvas><canvas id="hud"></canvas>
+<main id="ui"><div class="screen"><div class="panel"><h2>Loading Kitbash…</h2></div></div></main>
+<script type="module">
+  // One file at a time, leaves first: small local servers drop connections when ten arrive together.
+  const files = ['three-0.180.0/three.core.min.js', 'three-0.180.0/three.module.min.js', 'world.mjs', 'sim.mjs', 'levels.mjs', 'sound.mjs', 'figures.mjs', 'props.mjs', 'view.mjs', 'game.mjs'];
+  const ui = document.querySelector('#ui'), KEY = 'kitbash:reloads';
+  const tries = (n) => { try { if (n === undefined) return +sessionStorage.getItem(KEY) || 0; sessionStorage.setItem(KEY, n); return n; } catch { return 9; } };
+  const fail = (text) => { ui.innerHTML = `<div class="screen"><div class="panel"><h2>Kitbash could not start</h2><p>${text}</p><button class="go" onclick="location.reload()">Reload</button><p><a href="../">← Experiments</a></p></div></div>`; };
+  let at = '';
+  try { for (at of files) await import('./' + at); tries(0); }
+  catch (e) {
+    console.error(e);
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) fail('This browser has no WebGL 2 available. Check that hardware acceleration is on, then reload.');
+    else if (/fetch|import|load/i.test(e.message)) { if (tries() < 3) { tries(tries() + 1); location.reload(); } else { tries(0); fail(`The file ${at} did not arrive. Check the connection or the local server.`); } }
+    else { const p = document.createElement('i'); p.textContent = e.message; fail(`Something broke while loading ${at}: ${p.innerHTML}`); }
+  }
+</script>
+</html>
