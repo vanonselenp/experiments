@@ -10,45 +10,69 @@ export const id = (x,y) => wrap(y)*W+wrap(x)
 // size, cost [brick, metal, water, sand, straw], h: height that shades wind, bury: depth that
 // stops it, solid: blocks the agent, use: power per second, secs: build time
 export const KINDS = {
-  core:      {name:'Hearth', size:3, cost:[0,0,0], h:1.6, bury:2, solid:1, use:0, secs:0, text:'The last solid ground. Shares power, water and materials with everything linked to it.'},
+  core:      {name:'Hearth', size:3, cost:[0,0,0], h:1.6, bury:2, solid:1, use:0, secs:0, text:'The last solid ground. Shares power and water with everything linked to it. Holds goods, and is home to two slow porters.'},
   turbine:   {name:'Turbine', size:1, cost:[8,6,0], h:.2, bury:1.4, solid:1, use:0, secs:2, text:'Turns wind into power. Surges in storms. Dunes and walls upwind weaken it.'},
-  kiln:      {name:'Kiln', size:2, cost:[10,4,0], h:1.1, bury:.8, solid:1, use:1, secs:3, text:'Fires 2 sand into 1 brick. Needs power.'},
-  wall:      {name:'Wall', size:1, cost:[2,0,0], h:1.7, bury:9, solid:1, use:0, secs:.35, text:'Stops sand until the drift reaches its top. Angled lines steer sand aside. Shelters what is behind.'},
-  pave:      {name:'Paving', size:1, cost:[1,0,0], h:0, bury:9, solid:0, use:0, secs:.2, text:'Locks the ground. Sand skates across and rarely settles.'},
-  depot:     {name:'Depot', size:2, cost:[12,8,0], h:.9, bury:.9, solid:1, use:.4, secs:4, text:'Two drones clear buried structures first, then gather sand and metal nearby.'},
+  kiln:      {name:'Kiln', size:2, cost:[10,4,0], h:1.1, bury:.8, solid:1, use:1, secs:3, text:'Fires 2 sand into 1 brick. Carriers bring the sand and take the brick away, so keep it near a depot.'},
+  wall:      {name:'Wall', size:1, cost:[2,0,0], h:1.7, bury:9, solid:1, use:0, secs:.35, text:'Quick shelter. Stops sand only until the drift reaches its top, so clear it or grow a dune with fences.'},
+  pave:      {name:'Paving', size:1, cost:[1,0,0], h:0, bury:9, solid:0, use:0, secs:.2, text:'A road. Carriers move nearly twice as fast on it, and sand skates across.'},
+  depot:     {name:'Depot', size:2, cost:[12,8,0], h:.9, bury:.9, solid:1, use:.4, secs:4, text:'Two drones dig out buried structures, then bring sand and scrap here. Carriers take it onward.'},
+  smelter:   {name:'Smelter', size:2, cost:[14,0,0], h:1.2, bury:.8, solid:1, use:1, secs:3, text:'Melts 3 scrap into 2 metal. Scrap comes from wrecks and sifters.'},
+  yard:      {name:'Storehouse', size:2, cost:[16,2,0], h:.9, bury:.9, solid:1, use:0, secs:3, text:'Central storage with a porter of its own. Shortens every trip near it.'},
   relay:     {name:'Relay', size:1, cost:[3,1,0], h:.1, bury:1.8, solid:1, use:0, secs:1, text:'Carries power and water 12 tiles. Everything else links across 6.'},
   condenser: {name:'Condenser', size:1, cost:[8,5,0], h:.8, bury:.7, solid:1, use:.5, secs:2.5, text:'Draws water from the air. Works twice as well at night.'},
   irrigator: {name:'Irrigator', size:1, cost:[8,3,0], h:.2, bury:.5, solid:0, use:.2, secs:2, text:'Sows and waters land within 4 tiles. Roots lock the sand in place.'},
   plant:     {name:'Saltbush', size:1, cost:[0,0,4], h:0, bury:9, solid:0, use:0, secs:.35, text:'A hardy seedling. Slow without an irrigator, but it survives. Plant lines to break the wind.'},
   solar:     {name:'Solar', size:1, cost:[5,4,0], h:.2, bury:.35, solid:0, use:0, secs:1.5, text:'Steady power by day. Dust storms dim it and a thin drift covers it.'},
   battery:   {name:'Cell', size:1, cost:[8,6,0], h:.6, bury:1, solid:1, use:0, secs:2, text:'Stores 80 power. Bank the storm for the calm.'},
-  habitat:   {name:'Habitat', size:2, cost:[25,10,0], h:1.1, bury:.9, solid:1, use:.5, secs:6, text:'Home for four people. Needs water, power and 10 green tiles within 5. People tend plants nearby.'},
+  habitat:   {name:'Habitat', size:2, cost:[25,10,0], h:1.1, bury:.9, solid:1, use:.5, secs:6, text:'Home for four people. Needs water, power and 10 green tiles within 5. Everyone who lives here carries goods, builds your plans and tends the land.'},
   moon:      {name:'Half-moon', size:2, cost:[0,0,0,20], h:0, bury:.7, solid:0, use:0, secs:2.5, text:'An earth bank that traps rain and lets it soak underground. Catches most beside bare, hard ground, where rain runs off.'},
-  fence:     {name:'Fence', size:1, cost:[1,0,0,0,1], h:1, bury:9, solid:0, use:0, secs:.6, text:'Lets wind through and drops its sand. Crews raise it as the drift climbs, building a dune that stays put.'},
-  straw:     {name:'Straw grid', size:1, cost:[0,0,0,0,1], h:0, bury:9, solid:0, use:0, secs:.25, text:'Pins loose sand at once and shelters seedlings. It rots, so plant before it goes or let crews relay it.'},
-  sifter:    {name:'Sifter', size:1, cost:[8,5,0], h:.3, bury:1.1, solid:1, use:.3, secs:2, text:'Magnets pull metal from sand blowing past. Put it in open, sandy wind. Storms are its harvest.'},
+  fence:     {name:'Fence', size:1, cost:[1,0,0,0,1], h:1, bury:9, solid:0, use:0, secs:.6, text:'Catches blowing sand, and carriers bring more. People heap it into a planted dune, far taller than a wall. Close a ring to make a safe basin.'},
+  straw:     {name:'Straw grid', size:1, cost:[0,0,0,0,1], h:0, bury:9, solid:0, use:0, secs:.25, text:'Greens open desert with no irrigator. It pins the sand, seeds itself and keeps young plants moist until it rots.'},
+  sifter:    {name:'Sifter', size:1, cost:[8,5,0], h:.3, bury:1.1, solid:1, use:.3, secs:2, text:'Magnets pull scrap iron from sand blowing past. Put it in open, sandy wind. Storms are its harvest.'},
   study:     {name:'Study', size:2, cost:[18,6,0], h:1.1, bury:.9, solid:1, use:.3, secs:5, text:'People living within 12 tiles turn what they see into ideas. More kinds of living land teach more.'},
   drill:     {name:'Drill', size:2, cost:[15,10,0], h:1, bury:.8, solid:1, use:1.5, secs:4, text:'Pumps groundwater from beneath it. When your stores are nearly full, it sends the surplus back down.'},
 }
-export const BUILD = ['turbine','kiln','depot','wall','pave','relay','condenser','irrigator','plant','moon','fence','straw','sifter','solar','battery','habitat','study','drill']
-// Ideas come only from people. Each unlocks a structure or changes the work.
-export const TECHS = {
-  fence: {name:'Living fences', cost:5, text:'Unlock the Fence. Crews raise it as sand climbs.'},
-  straw: {name:'Straw grids', cost:5, text:'Unlock the Straw grid. Holds loose sand while plants take root.'},
-  sifter:{name:'Magnet sifting', cost:8, text:'Unlock the Sifter. Metal from the wind, without wrecks.'},
-  crews: {name:'Shared work', cost:14, text:'Crews travel and work half as fast again, and keep working in storms.'},
-  weave: {name:'Tight weave', cost:10, text:'Straw grids last twice as long.'},
+// The build menu, by what you are trying to do
+export const GROUPS = {
+  make:   {name:'Make', kinds:['kiln','smelter','sifter','turbine','solar','battery']},
+  move:   {name:'Move', kinds:['depot','yard','pave','relay']},
+  shelter:{name:'Shelter', kinds:['wall','fence','straw']},
+  water:  {name:'Water', kinds:['condenser','irrigator','plant','moon','drill']},
+  people: {name:'People', kinds:['habitat','study']},
 }
+export const BUILD = Object.values(GROUPS).flatMap(x=>x.kinds)
+const built=(g,k)=>count(g,k)
+// Ideas come only from people. Each changes the work, and suggests a first job.
+export const TECHS = {
+  fence: {name:'Living dunes', cost:5, text:'Unlocks the Fence. People raise it into a dune several times stronger than a wall.',
+    task:'Draw 8 fences across the storm side of home', now:g=>[built(g,'fence'),8]},
+  straw: {name:'Straw grids', cost:5, text:'Unlocks the Straw grid. Turns open sand green, far from any irrigator.',
+    task:'Lay 8 straw grids on open sand and watch them seed', now:g=>[g.stats.strawed||0,8]},
+  carts: {name:'Handcarts', cost:8, text:'Everyone, porters included, carries twice as much per trip.',
+    task:'Pave a road of 10 tiles between a depot and a kiln', now:g=>[g.stats.paved||0,10]},
+  sifter:{name:'Magnet sifting', cost:8, text:'Unlocks the Sifter. Scrap from the wind, so metal never runs out.',
+    task:'Put a sifter in open, sandy wind', now:g=>[built(g,'sifter'),1]},
+  moons: {name:'Linked half-moons', cost:10, text:'Half-moons feed twice as much water into the ground.',
+    task:'Have 4 half-moons, best beside bare ground', now:g=>[built(g,'moon'),4]},
+  fire:  {name:'Storm firing', cost:12, text:'Kilns and smelters run three times as fast while a storm blows.',
+    task:'Fire 20 brick during a storm', now:g=>[g.stats.stormed||0,20]},
+  shifts:{name:'Storm shifts', cost:14, text:'People move and work half as fast again, and no longer shelter from storms.',
+    task:'Raise 6 fences into finished dunes', now:g=>[g.buildings.filter(b=>b.k==='fence'&&b.lvl>=DUNE).length,6]},
+}
+export const DUNE = 5
+// The latest technique with an unfinished first job
+export const task = g => {const k=g.techs.findLast(k=>TECHS[k]&&!g.tried.includes(k));return k&&TECHS[k]}
 export function learn(g,k){
   if(g.techs.includes(k)||g.res.ideas<TECHS[k].cost)return false
   g.res.ideas-=TECHS[k].cost;g.techs.push(k);return true
 }
 export const GOALS = [
-  {text:'Drive into the dunes and stand still to scoop 20 sand', now:g=>[g.stats.scooped,20], gives:['turbine','kiln']},
-  {text:'Raise a turbine and a kiln. Fire 10 brick', now:g=>[count(g,'turbine')?g.stats.brick:min(9,g.stats.brick),10], gives:['wall','pave','depot']},
-  {text:'Build a depot so drones can dig for you', now:g=>[count(g,'depot'),1], gives:['condenser','irrigator','plant','relay']},
+  {text:'Stop beside the dunes to scoop 20 sand', now:g=>[g.stats.scooped,20], gives:['kiln','turbine']},
+  {text:'Build a kiln and turbine, then drive sand to the kiln. Fire 10 brick', now:g=>[count(g,'turbine')?g.stats.brick:min(9,g.stats.brick),10], gives:['wall','pave','depot','smelter']},
+  {text:'Build a depot near the kiln so drones can gather', now:g=>[count(g,'depot'),1], gives:['yard']},
+  {text:'Build a smelter. Melt wreck scrap into 10 metal', now:g=>[g.stats.metal,10], gives:['condenser','irrigator','plant','relay']},
   {text:'Condense water and irrigate. Grow 20 green tiles', now:g=>[g.greens,20], gives:['moon','solar','battery','habitat']},
-  {text:'Build a habitat beside the green. Welcome 4 people', now:g=>[g.people,4], gives:['study','drill']},
+  {text:'Build a habitat beside the green. 4 people will help carry', now:g=>[g.people,4], gives:['study','drill']},
   {text:'Build a Study near homes, then learn a technique', now:g=>[g.techs.length,1], gives:[]},
   {text:'Run relays to an Old Cistern and clear its sand', now:g=>[awake(g),1], gives:[]},
   {text:'Wake all three cisterns', now:g=>[awake(g),3], gives:[]},
@@ -64,6 +88,31 @@ export function tiles(k,x,y){
   for(let j=0;j<s;j++)for(let i=0;i<s;i++)out.push(id(x+i,y+j))
   return out
 }
+// ───────────── Goods: every load is somewhere ─────────────
+export const GOODS = ['sand','brick','scrap','metal','straw']
+export const HOLD = {
+  core:{sand:80,brick:160,scrap:60,metal:100,straw:60}, yard:{sand:60,brick:240,scrap:80,metal:160,straw:120},
+  depot:{sand:120,scrap:60}, kiln:{sand:24,brick:24}, smelter:{scrap:24,metal:16}, sifter:{scrap:16}, habitat:{straw:16}, fence:{sand:8},
+}
+export const ROVER = 40
+const COST = {brick:0,metal:1,sand:3,straw:4}
+const isStore = b => b.k==='core'||b.k==='yard'
+const has = (b,q) => b.store?.[q]||0
+const room = (b,q) => max(0,(HOLD[b.k]?.[q]||0)-has(b,q))
+const eats = (b,q) => b.k==='kiln'&&q==='sand'||b.k==='smelter'&&q==='scrap'||b.k==='fence'&&q==='sand'
+const gives = (b,q) => has(b,q)>0&&!eats(b,q)
+export const cargo = h => GOODS.reduce((n,q)=>n+(h[q]||0),0)
+const cost = (k,q) => KINDS[k].cost[COST[q]]||0
+const lacks = (p,q) => max(0,cost(p.k,q)-(p.got[q]||0))
+// A fence can climb once caught and carried sand together fill it
+export const ripe = f => f.k==='fence'&&f.lvl<DUNE&&f.sand/UNIT+has(f,'sand')>=5.5
+export const ready = p => GOODS.every(q=>lacks(p,q)<=.001)
+// Totals for the display and for what can be afforded, wherever the goods lie
+export function tally(g){
+  for(const q of GOODS){let n=g.agent.hold[q]||0;for(const b of g.buildings)if(!eats(b,q))n+=has(b,q);for(const w of g.hands)if(w.good===q)n+=w.n;g.res[q]=n}
+}
+// Put goods straight into the Hearth: refunds and tests
+export function grant(g,o){const c=g.buildings[0];for(const q in o)c.store[q]=has(c,q)+o[q];tally(g)}
 export const height = (g,i) => g.floor[i]+g.sand[i]
 export function rnd(g){
   let t=g.seed=(g.seed+0x6D2B79F5)|0
@@ -82,17 +131,29 @@ function top(g,i){
 }
 export function shaded(g,i,lift=0){
   const x=i%W,y=floor(i/W),h=height(g,i)+lift
-  for(let d=1;d<=9;d++){
+  for(let d=1;d<=14;d++){
     const j=id(round(x-g.wx*d),round(y-g.wy*d))
     if(j!==i&&top(g,j)-h>d*SHADE)return true
   }
   return false
 }
+// 1 where the coming storm cannot reach, for the planning view
+export function sheltered(g,a){
+  const out=new Float32Array(N),dx=cos(a),dy=sin(a)
+  for(let i=0;i<N;i++){
+    const x=i%W,y=floor(i/W),h=height(g,i)+.25
+    for(let d=1;d<=14;d++)if(top(g,id(round(x-dx*d),round(y-dy*d)))-h>d*SHADE){out[i]=1;break}
+  }
+  return out
+}
 // Walls and cliffs stop anything travelling below their top
 function blocks(g,j,h){
   const o=g.occ[j]
   if(o===-1)return true
-  return o>0&&g.byId.get(o).k==='wall'&&g.floor[j]+KINDS.wall.h-.25>h
+  if(o<=0)return false
+  // A raised dune stands on everything it has caught, so it outgrows any wall
+  const b=g.byId.get(o)
+  return b.k==='wall'?g.floor[j]+KINDS.wall.h-.25>h:b.k==='fence'&&(b.lvl>=DUNE||b.lvl>=2&&g.floor[j]+.75>h)
 }
 const SIDES=[1,0,-1,0,0,1,0,-1]
 export function slump(g,i,depth=0){
@@ -129,8 +190,10 @@ export function blow(g,i){
       const side=rnd(g)<.5?1:-1
       let open=false
       for(const s of [side,-side]){
-        const sx=x+g.wx*.5-g.wy*s,sy=y+g.wy*.5+g.wx*s,k=id(round(sx),round(sy))
-        if(k!==c&&!blocks(g,k,height(g,c))&&rnd(g)<.6){nx=sx;ny=sy;j=k;open=true;break}
+        const sx=x-g.wy*s,sy=y+g.wx*s,k=id(round(sx),round(sy))
+        // Sideways only, and never diagonally through a joint in the line
+        const m1=id(round(sx),round(y)),m2=id(round(x),round(sy))
+        if(k!==c&&!blocks(g,m1,height(g,c))&&!blocks(g,m2,height(g,c))&&!blocks(g,k,height(g,c))&&rnd(g)<.6){nx=sx;ny=sy;j=k;open=true;break}
       }
       if(!open)break
     }
@@ -180,11 +243,11 @@ function take(g,i,units){
 export function create(seed=7){
   const g={v:1,seed,t:0,frame:0,gust:0,debt:0,next:1,goal:0,won:false,
     floor:new Float32Array(N),sand:new Float32Array(N),rock:new Float32Array(N),green:new Float32Array(N),straw:new Float32Array(N),aqua:new Float32Array(N).fill(.32),
-    paved:new Uint8Array(N),wrecks:[],cisterns:[],buildings:[],plans:[],drones:[],crews:[],techs:[],events:[],
-    agent:{x:HOME,y:HOME+3,vx:0,vy:0,a:0,ix:0,iy:0,idle:0,act:null,stuck:0},
-    res:{sand:0,brick:42,metal:32,water:30,power:20,straw:0,ideas:0},table:32,rain:0,
+    paved:new Uint8Array(N),wrecks:[],cisterns:[],buildings:[],plans:[],drones:[],hands:[],techs:[],tried:[],events:[],
+    agent:{x:HOME,y:HOME+3,vx:0,vy:0,a:0,ix:0,iy:0,idle:0,act:null,stuck:0,hold:{}},
+    res:{sand:0,brick:0,scrap:0,metal:0,straw:0,water:30,power:20,ideas:0},table:32,rain:0,
     wind:.35,wa:.5,wx:1,wy:0,storm:{n:1,at:170,dur:32,a:.9,power:.95},
-    greens:0,people:0,flow:{made:0,used:0,sat:1,water:0},stats:{scooped:0,brick:0,storms:0,rains:0,raised:0,sifted:0,soaked:0}}
+    greens:0,people:0,flow:{made:0,used:0,sat:1,water:0},stats:{scooped:0,brick:0,metal:0,hauled:0,storms:0,rains:0,raised:0,sifted:0,soaked:0}}
   turn(g)
   const put=(x,y,r)=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)yield_(x+i,y+j,hypot(i,j))}
   let yield_
@@ -218,14 +281,14 @@ export function create(seed=7){
     g.sand[i]=max(0,.95+1.5*(.5+.5*sin(ph))**1.6*(.75+.45*sin(4*y-2*x+1))+rnd(g)*.12+(g.rock[i]>1.5?-9:0))
   }
   // Let real wind carve the painted dunes before anyone arrives
-  g.buildings.push({id:g.next++,k:'core',x:HOME-1,y:HOME-1,eff:1,ok:1});index(g)
+  g.buildings.push({id:g.next++,k:'core',x:HOME-1,y:HOME-1,eff:1,ok:1,store:{brick:46,metal:36}});index(g)
   for(let n=0;n<N*22;n++)blow(g,floor(rnd(g)*N))
   for(let y=-6;y<=6;y++)for(let x=-6;x<=6;x++){
     const i=id(HOME+x,HOME+y);if(max(abs(x),abs(y))<=4)g.sand[i]=0;else g.sand[i]=min(g.sand[i],1.2)}
   // The first two are easy finds
   wreck(g,HOME+7,HOME+3,45);wreck(g,HOME-8,HOME-2,45)
   for(let tries=0;tries<300&&g.wrecks.length<20;tries++)scatter(g,9)
-  index(g);link(g);census(g)
+  index(g);link(g);census(g);muster(g);tally(g)
   return g
 }
 function wreck(g,x,y,metal){
@@ -296,37 +359,38 @@ export function why(g,k,x,y,ignore=null){
 }
 export function plan(g,k,x,y){
   if(why(g,k,x,y))return false
-  g.plans.push({k,x,y,p:0,paid:false});return true
+  g.plans.push({id:g.next++,k,x,y,p:0,got:{}});return true
 }
-export const afford = (g,k) => { const c=KINDS[k].cost,r=g.res;return r.brick>=c[0]&&r.metal>=c[1]&&r.water>=c[2]&&r.sand>=(c[3]||0)&&r.straw>=(c[4]||0) }
-const pay = (g,k,s) => { const c=KINDS[k].cost,r=g.res;r.brick+=c[0]*s;r.metal+=c[1]*s;r.water+=c[2]*s;r.sand+=(c[3]||0)*s;r.straw+=(c[4]||0)*s }
+export const afford = (g,k) => GOODS.every(q=>g.res[q]>=cost(k,q))&&g.res.water>=KINDS[k].cost[2]
 export function erase(g,x,y){
   const i=id(x,y),n=g.plans.findIndex(p=>tiles(p.k,p.x,p.y).includes(i))
-  if(n>=0){if(g.plans[n].paid)pay(g,g.plans[n].k,1);g.plans.splice(n,1);return true}
+  if(n>=0){grant(g,g.plans[n].got);g.plans.splice(n,1);return true}
   const b=g.occ[i]>0&&g.byId.get(g.occ[i])
   if(b){
     if(b.k==='core')return false
-    pay(g,b.k,1)
-    g.buildings.splice(g.buildings.indexOf(b),1);g.drones=g.drones.filter(d=>d.home!==b.id);g.crews=g.crews.filter(c=>c.home!==b.id)
+    const back={...b.store};for(const q of GOODS)back[q]=(back[q]||0)+cost(b.k,q)
+    grant(g,back);g.res.water+=KINDS[b.k].cost[2]
+    g.buildings.splice(g.buildings.indexOf(b),1);g.drones=g.drones.filter(d=>d.home!==b.id);g.hands=g.hands.filter(w=>w.home!==b.id||(w.n&&grant(g,{[w.good]:w.n}),false))
     index(g);for(const j of tiles(b.k,b.x,b.y))loosen(g,j)
     link(g);return true
   }
   if(g.straw[i]>0){g.straw[i]=0;return true}
-  if(g.paved[i]&&g.rock[i]<1){g.paved[i]=0;pay(g,'pave',1);loosen(g,i);g.rev++;return true}
+  if(g.paved[i]&&g.rock[i]<1){g.paved[i]=0;grant(g,{brick:1});loosen(g,i);g.rev++;return true}
   return false
 }
 function finish(g,p){
   const ids=tiles(p.k,p.x,p.y)
-  if(p.k==='straw'){g.straw[ids[0]]=1;say(g,'built','straw',p.x,p.y);return}
+  if(p.k==='straw'){g.straw[ids[0]]=1;g.stats.strawed=(g.stats.strawed||0)+1;say(g,'built','straw',p.x,p.y);return}
   lock(g,ids);for(const i of ids)g.straw[i]=0
   if(p.k==='plant'){g.green[ids[0]]=.12}
   else {
     for(const i of ids)g.green[i]=0
-    if(p.k==='pave')g.paved[ids[0]]=1
+    if(p.k==='pave'){g.paved[ids[0]]=1;g.stats.paved=(g.stats.paved||0)+1}
     else {
       const b={id:g.next++,k:p.k,x:p.x,y:p.y,eff:1,ok:0,note:''}
       if(p.k==='habitat')b.folk=0
-      if(p.k==='moon')b.pool=0
+      if(HOLD[p.k])b.store={}
+      if(p.k==='moon'){b.pool=0;b.given=0;b.was=ground(g,b,8)}
       if(p.k==='fence')b.lvl=0
       g.buildings.push(b)
       if(p.k==='depot')for(let n=0;n<2;n++){const [x,y]=mid(b);g.drones.push({home:b.id,n,x,y,s:'rest',t:n*.7,load:0,what:'sand'})}
@@ -375,15 +439,16 @@ function move(g,dt){
   if(len<.08){
     ix=iy=0
     a.idle+=dt
-    // Left alone, the agent carries out the plans
+    // Left alone, the agent fetches, builds, unloads and goes back to its digging
     if(a.idle>.45&&!a.busy){
-      const p=nearest(g,a)
-      if(p&&p.d>REACH-.3&&a.stuck<1.5){
-        if(!a.way||hypot(a.way[0]-a.x,a.way[1]-a.y)<.2||g.frame%30===0)a.way=route(g,a.x,a.y,p.x,p.y,REACH-1)
+      if(g.frame%15===0||a.aim===undefined)a.aim=intent(g,a)
+      const p=a.aim,d0=p?hypot(p.x-a.x,p.y-a.y):0
+      if(p&&d0>p.near&&a.stuck<1.5){
+        if(!a.way||hypot(a.way[0]-a.x,a.way[1]-a.y)<.2||g.frame%30===0)a.way=route(g,a.x,a.y,p.x,p.y,p.near-.4)
         if(a.way){const d=hypot(a.way[0]-a.x,a.way[1]-a.y)||1;ix=(a.way[0]-a.x)/d;iy=(a.way[1]-a.y)/d;a.auto=true}
       }
     }
-  } else {a.idle=0;a.stuck=0;a.way=null}
+  } else {a.idle=0;a.stuck=0;a.way=null;a.aim=undefined;a.spot=null}
   const i=id(round(a.x),round(a.y)),h=height(g,i)
   const speed=(g.paved[i]&&g.sand[i]<.3?7.2:g.green[i]>.4?6.4:5.4)*(1-.18*max(0,g.wind-.6)*max(0,-(ix*g.wx+iy*g.wy)))
   const ease=1-Math.exp(-dt*11)
@@ -408,38 +473,81 @@ function move(g,dt){
     a.a=(a.a+d*(1-Math.exp(-dt*10)))%(2*PI)
   }
 }
-function nearest(g,a){
-  let best=null
-  for(const p of g.plans){
-    if(!p.paid&&!afford(g,p.k))continue
-    const [x,y]=mid(p),d=hypot(x-a.x,y-a.y)
-    if(!best||d<best.d)best={p,x,y,d}
+const reachOf = b => KINDS[b.k].size/2+1.9
+const nearestB = (g,a,ok) => {let t=null,bd=1e9;for(const b of g.buildings)if(ok(b)){const [x,y]=mid(b),d=hypot(x-a.x,y-a.y);if(d<bd){bd=d;t={b,x,y,near:reachOf(b)-.2}}}return t}
+// Where loose cargo belongs: feed the furnaces first, then store
+const dropFor = (g,a,q) => nearestB(g,a,b=>eats(b,q)&&b.k!=='fence'&&room(b,q)>6)||nearestB(g,a,b=>!eats(b,q)&&HOLD[b.k]?.[q]&&(isStore(b)||b.k==='depot')&&room(b,q)>1)
+const wanted = (g,q) => g.plans.reduce((n,p)=>n+lacks(p,q),0)
+function intent(g,a){
+  const h=a.hold,free=ROVER-cargo(h),list=g.plans.map(p=>{const [x,y]=mid(p);return {p,x,y,d:hypot(x-a.x,y-a.y),near:REACH-.3}}).sort((m,n)=>m.d-n.d).slice(0,10)
+  for(const t of list){
+    if(g.res.water<KINDS[t.p.k].cost[2])continue
+    if(ready(t.p)||GOODS.some(q=>lacks(t.p,q)>0&&(h[q]||0)>0))return t
   }
-  return best
+  for(const t of list)for(const q of GOODS)if(lacks(t.p,q)>0){
+    const from=nearestB(g,a,b=>gives(b,q)&&has(b,q)>=1)
+    if(!from)continue
+    if(free<min(10,lacks(t.p,q))){const full=GOODS.filter(q=>h[q]>0&&!wanted(g,q)).map(q=>dropFor(g,a,q)).find(Boolean);if(full)return {...full,what:'drop'}}
+    else return {...from,what:'load',q}
+  }
+  if(free<1&&a.idle>1.5){
+    const t=GOODS.filter(q=>h[q]>0).map(q=>dropFor(g,a,q)).find(Boolean)
+    if(t)return {...t,what:'drop'}
+  }
+  if(a.spot&&free>1)return {x:a.spot[0],y:a.spot[1],near:.6,what:'back'}
+  return null
+}
+// Loading and unloading happen whenever the agent is close enough
+function handle(g,a,dt){
+  const h=a.hold,rate=45*dt;a.swap=null
+  for(const p of g.plans){
+    const [x,y]=mid(p);if(hypot(x-a.x,y-a.y)>REACH)continue
+    for(const q of GOODS){const n=min(h[q]||0,lacks(p,q));if(n>0){h[q]-=n;p.got[q]=(p.got[q]||0)+n}}
+  }
+  const aim=a.idle>.3&&a.aim
+  if(aim&&aim.what==='load'&&g.byId.has(aim.b.id)&&hypot(aim.x-a.x,aim.y-a.y)<=reachOf(aim.b)){
+    const q=aim.q,n=min(rate,has(aim.b,q),ROVER-cargo(h),wanted(g,q)-(h[q]||0))
+    if(n>.0001){aim.b.store[q]-=n;h[q]=(h[q]||0)+n;a.swap={x:aim.x,y:aim.y,q}}
+    else a.aim=undefined
+    return
+  }
+  for(const q of GOODS)if(h[q]>0){
+    const keep=q==='sand'||q==='brick'||q==='metal'||q==='straw'?wanted(g,q):0,spare=h[q]-keep
+    if(spare<=0)continue
+    const to=g.buildings.filter(b=>HOLD[b.k]?.[q]&&(eats(b,q)&&!(b.k==='fence'&&b.lvl>=DUNE)||isStore(b)||b.k==='depot')&&room(b,q)>.01).map(b=>{const [x,y]=mid(b);return {b,x,y,d:hypot(x-a.x,y-a.y)-(eats(b,q)?9:0)}})
+      .filter(t=>hypot(t.x-a.x,t.y-a.y)<=reachOf(t.b)).sort((m,n)=>m.d-n.d)[0]
+    if(to){const n=min(rate,spare,room(to.b,q));h[q]-=n;to.b.store[q]=has(to.b,q)+n;a.swap={x:to.x,y:to.y,q};if(h[q]<.001)h[q]=0}
+  }
 }
 export function caps(g){
-  const d=count(g,'depot'),w=count(g,'condenser')+count(g,'drill')+awake(g)
-  return {straw:60+30*count(g,'habitat'),ideas:99,sand:160+100*d,brick:200+100*d,metal:160+80*d,water:100+50*w,power:40+80*count(g,'battery')}
+  const w=count(g,'condenser')+count(g,'drill')+awake(g),o={ideas:99,water:100+50*w,power:40+80*count(g,'battery')}
+  for(const q of GOODS){o[q]=0;for(const b of g.buildings)if(!eats(b,q))o[q]+=HOLD[b.k]?.[q]||0}
+  return o
+}
+// Raise a plan whose goods have all arrived
+function raise(g,p,dt){
+  if(!p.paid){if(g.res.water<KINDS[p.k].cost[2])return false;g.res.water-=KINDS[p.k].cost[2];p.paid=true}
+  p.p+=dt/KINDS[p.k].secs
+  if(p.p>=1){g.plans.splice(g.plans.indexOf(p),1);finish(g,p)}
+  return true
 }
 function work(g,dt){
   const a=g.agent;a.act=null
-  const near=nearest(g,a)
-  if(near&&near.d<=REACH){
-    const p=near.p
-    if(!p.paid){pay(g,p.k,-1);p.paid=true}
-    p.p+=dt/KINDS[p.k].secs
-    a.busy=false;a.act={x:near.x,y:near.y,s:'build'}
-    if(p.p>=1){g.plans.splice(g.plans.indexOf(p),1);finish(g,p)}
-    return
-  }
+  handle(g,a,dt)
+  let near=null,bd=REACH
+  for(const p of g.plans)if(ready(p)){const [x,y]=mid(p),d=hypot(x-a.x,y-a.y);if(d<=bd){bd=d;near={p,x,y}}}
+  if(near&&raise(g,near.p,dt)){a.busy=false;a.act={x:near.x,y:near.y,s:'build'};return}
   a.busy=false
   if(a.idle<.25||a.auto)return
-  const cap=caps(g)
-  if(g.res.metal<cap.metal)for(const w of g.wrecks)if(hypot(w.x-a.x,w.y-a.y)<2.6){
-    salvage(g,w,4*dt);a.act={x:w.x,y:w.y,s:'cut'};return
+  const f=g.buildings.find(b=>ripe(b)&&hypot(b.x-a.x,b.y-a.y)<3.2)
+  if(f){a.heft=(a.heft||0)+dt;a.busy=true;a.act={x:f.x,y:f.y,s:'dig'};if(a.heft>1.2){a.heft=0;heap(g,id(f.x,f.y),f)}return}
+  if(a.aim&&a.aim.what&&a.aim.what!=='back')return
+  const h=a.hold,free=ROVER-cargo(h)
+  if(free>.1)for(const w of g.wrecks)if(hypot(w.x-a.x,w.y-a.y)<2.6){
+    h.scrap=(h.scrap||0)+salvage(g,w,min(free,5*dt));a.spot=[a.x,a.y];a.act={x:w.x,y:w.y,s:'cut'};return
   }
   let best=-1,score=0
-  const full=g.res.sand>=cap.sand,ax=round(a.x),ay=round(a.y)
+  const full=free<=.05,ax=round(a.x),ay=round(a.y)
   for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
     const d=hypot(x,y);if(d>3.2)continue
     const i=id(ax+x,ay+y),s=g.sand[i],o=g.occ[i]
@@ -454,33 +562,33 @@ function work(g,dt){
   a.busy=score>=6.2
   if(best>=0){
     const n=take(g,best,8*dt)
-    g.stats.scooped+=n;g.res.sand=min(cap.sand,g.res.sand+n)
+    // A full hold still clears buildings: the extra blows away
+    const kept=min(free,n);g.stats.scooped+=kept;h.sand=(h.sand||0)+kept;if(kept>0&&!a.busy)a.spot=[a.x,a.y]
     a.act={x:best%W,y:floor(best/W),s:'dig'}
   }
 }
 function salvage(g,w,n){
   n=min(n,w.metal);w.metal-=n
-  g.res.metal=min(caps(g).metal,g.res.metal+n)
   if(w.metal<=.01){g.wrecks.splice(g.wrecks.indexOf(w),1);g.occ[id(w.x,w.y)]=0;say(g,'spent','',w.x,w.y)}
   return n
 }
 
 // ───────────── Drones ─────────────
 function errand(g,d,b){
-  const [cx,cy]=mid(b),cap=caps(g),R=9,full=g.res.sand>=cap.sand
+  const [cx,cy]=mid(b),R=11,full=room(b,'sand')<8
   let best=null,score=.05
   for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){
-    const q=hypot(x,y);if(q>R)continue
+    const q=hypot(x,y);if(q>R||q>9&&g.occ[id(round(cx)+x,round(cy)+y)]!==-2)continue
     const tx=round(cx)+x,ty=round(cy)+y,i=id(tx,ty),s=g.sand[i],o=g.occ[i]
     if(o===-1||s<.1&&o!==-2||g.straw[i]>0||o>0&&kindAt(g,i)==='fence')continue
     let v=0
-    if(o===-2)v=g.res.metal<cap.metal?(d.n?2.2:5)-q*.03:0
+    if(o===-2)v=room(b,'scrap')>4?(d.n?2.2:5)-q*.03:0
     else if((o>0&&!['wall','fence'].includes(kindAt(g,i)))||o===-3)v=s>.15?10+s*3:0
     else if(g.green[i]>.1)v=s>.3?6+s:0
     else if(g.paved[i])v=s>.15?4+s:0
     else if(!full)v=.5+height(g,i)*.8-q*.09
     v*=.85+rnd(g)*.3
-    if(v>score){score=v;best=[tx,ty,o===-2?'metal':'sand']}
+    if(v>score){score=v;best=[tx,ty,o===-2?'scrap':'sand']}
   }
   return best
 }
@@ -498,7 +606,7 @@ function fly(g,dt){
       d.t-=dt*pace
       if(d.t<=0){
         const i=id(d.tx,d.ty)
-        if(d.what==='metal'){const w=g.wrecks.find(w=>w.x===d.tx&&w.y===d.ty);d.load=w?min(5,w.metal):0;if(w){w.metal-=d.load;if(w.metal<=.01){g.wrecks.splice(g.wrecks.indexOf(w),1);g.occ[i]=0;say(g,'spent','',w.x,w.y)}}}
+        if(d.what==='scrap'){const w=g.wrecks.find(w=>w.x===d.tx&&w.y===d.ty);d.load=w?min(5,w.metal):0;if(w){w.metal-=d.load;if(w.metal<=.01){g.wrecks.splice(g.wrecks.indexOf(w),1);g.occ[i]=0;say(g,'spent','',w.x,w.y)}}}
         else d.load=take(g,i,8)
         d.s='back'
       }
@@ -508,8 +616,7 @@ function fly(g,dt){
     if(q<=v+.1){
       if(d.s==='go'){d.s='dig';d.t=1.1}
       else {
-        const cap=caps(g)
-        g.res[d.what]=min(cap[d.what],g.res[d.what]+d.load);d.load=0;d.s='rest';d.t=.4
+        b.store[d.what]=has(b,d.what)+min(room(b,d.what),d.load);d.load=0;d.s='rest';d.t=.4
       }
     } else {d.x+=(tx-d.x)/q*v;d.y+=(ty-d.y)/q*v}
   }
@@ -546,6 +653,10 @@ function weather(g,dt){
       say(g,'rain',g.stats.rains===1?'Rain. The first in generations.':'Rain. The land remembers how.')
     } else {g.rain=8;say(g,'rain','A brief shower. Most of it runs off the hard ground.')}
   }
+  if(g.rain>0&&g.rain<=dt){
+    const m=g.buildings.filter(b=>b.k==='moon'&&b.pool>.1)
+    if(m.length)say(g,'rain',`${m.length} half-moon${m.length>1?'s are':' is'} holding water. Watch the ground around ${m.length>1?'them':'it'} darken`)
+  }
   g.rain=max(0,g.rain-dt)
 }
 
@@ -567,8 +678,12 @@ function economy(g,dt){
       if(b.lee&&!b.note)b.note='Sheltered from the wind'
     } else if(b.k==='solar'){b.run=2*sun*(1-dust)*b.eff;made+=b.run;if(!b.note&&sun<.1)b.note='Waiting for sunrise'}
     else if(b.k==='kiln'){
-      if(r.sand<2*dt){b.note||='Needs sand';continue}
-      if(r.brick>=cap.brick){b.note||='Brick store full';continue}
+      if(has(b,'sand')<.05){b.note||='Waiting for sand';continue}
+      if(room(b,'brick')<.05){b.note||='Brick is piling up. Needs a carrier';continue}
+      b.want=1;used+=k.use
+    } else if(b.k==='smelter'){
+      if(has(b,'scrap')<.05){b.note||='Waiting for scrap';continue}
+      if(room(b,'metal')<.05){b.note||='Metal is piling up. Needs a carrier';continue}
       b.want=1;used+=k.use
     } else if(b.k==='condenser'){
       if(r.water>=cap.water){b.note||='Water store full';continue}
@@ -584,7 +699,7 @@ function economy(g,dt){
       b.wet=ground(g,b,3);b.catch=runoff(g,b.x,b.y)
       if(!b.note)b.note=b.pool>.02?'':'Waiting for rain'
     } else if(b.k==='fence'){
-      if(!b.note)b.note=b.lvl>=5?'':b.sand>.55?'Sand is near the top. Needs a crew':''
+      b.note=b.lvl>=DUNE?'':ripe(b)?'Full of sand. Ready for people to raise':''
     } else if(b.k==='study'){
       b.pupils=0;for(const h of g.buildings)if(h.k==='habitat'&&hypot(h.x-b.x,h.y-b.y)<=12)b.pupils+=floor(h.folk||0)
       if(!b.pupils){b.note||='Needs people living within 12 tiles';continue}
@@ -601,13 +716,15 @@ function economy(g,dt){
     b.want=0
     const e=b.run=b.eff*sat
     if(sat<.6&&!b.note)b.note='Low power'
-    if(b.k==='kiln'){const s=min(r.sand,1.4*e*dt);r.sand-=s;r.brick=min(cap.brick,r.brick+s/2);g.stats.brick+=s/2}
+    const hot=g.wind>.6&&g.techs.includes('fire')?3:1
+    if(b.k==='kiln'){const s=min(has(b,'sand'),1.2*e*hot*dt,room(b,'brick')*2);b.store.sand-=s;b.store.brick=has(b,'brick')+s/2;g.stats.brick+=s/2;if(g.wind>.6)g.stats.stormed=(g.stats.stormed||0)+s/2}
+    if(b.k==='smelter'){const s=min(has(b,'scrap'),.9*e*hot*dt,room(b,'metal')*1.5);b.store.scrap-=s;b.store.metal=has(b,'metal')+s/1.5;g.stats.metal+=s/1.5}
     if(b.k==='condenser')r.water+=(.3+.3*(1-sun))*e*dt
     if(b.k==='drill'){
       const q=1.6*e*(b.back?-1:min(1,b.wet/.25))*dt
       r.water+=q;soak(g,b,3,-q*.04)
     }
-    if(b.k==='sifter'){const m=(b.sift||0)*12*e;r.metal=min(cap.metal,r.metal+m);g.stats.sifted+=m;b.rate=(b.rate||0)*.98+m/dt*.02;b.sift=0}
+    if(b.k==='sifter'){const m=min(room(b,'scrap'),(b.sift||0)*15*e);b.store.scrap=has(b,'scrap')+m;g.stats.sifted+=m;b.rate=(b.rate||0)*.98+m/dt*.02;b.sift=0}
     if(b.k==='study'){b.rate=.012*min(8,b.pupils)*(1+.2*lessons(g,b))*e;r.ideas=min(99,r.ideas+b.rate*dt)}
     if(b.k==='irrigator')r.water-=.22*e*dt
   }
@@ -628,12 +745,12 @@ function economy(g,dt){
     if(g.rain)b.pool=min(1,b.pool+(b.catch||.4)*.13*dt*b.eff)
     else if(b.pool>0){
       const q=min(b.pool,dt/80);b.pool-=q
-      const v=q*7*(1-.25*sun);soak(g,b,3,v);g.stats.soaked+=v
+      const v=q*8*(1-.25*sun)*(g.techs.includes('moons')?2:1);soak(g,b,3,v);b.given=(b.given||0)+v;g.stats.soaked+=v
     }
   }
   r.water=clamp(r.water,0,cap.water)
   g.flow={made,used,sat,water:(r.water-before)/dt}
-  people(g,dt)
+  people(g,dt);tally(g)
 }
 // ───────────── Groundwater: 0 is dry, 1 is brimming, and it seeps sideways ─────────────
 export function ground(g,b,R){let s=0,n=0;around(g,b,R,i=>{s+=g.aqua[i];n++});return s/n}
@@ -669,68 +786,183 @@ function people(g,dt){
     b.seen=min(b.seen||0,Math.ceil(b.folk))
     g.people+=floor(b.folk)
     // People cut straw from the mature grass around them
-    if(b.folk>=1&&b.near>=10)g.res.straw=min(caps(g).straw,g.res.straw+.02*floor(b.folk)*dt)
+    if(b.folk>=1&&b.near>=10)b.store.straw=has(b,'straw')+min(room(b,'straw'),.02*floor(b.folk)*dt)
   }
 }
 
-// ───────────── Crews: one for every two people ─────────────
-function chore(g,b,busy){
-  const [cx,cy]=mid(b);let best=null,score=0
-  for(const f of g.buildings)if(f.k==='fence'&&f.lvl<5&&f.sand>.55&&!busy.has(id(f.x,f.y))){
-    const d=hypot(f.x-cx,f.y-cy),v=20-d+f.sand*4
-    if(d<=12&&v>score){score=v;best={x:f.x,y:f.y,job:'raise'}}
+// ───────────── Hands: porters and people, who carry, build and tend ─────────────
+// Cheapest walk around obstacles. Roads are quick, so good roads get used.
+function path(g,x,y,tx,ty,stop){
+  const s=id(round(x),round(y)),cost=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),heap=[]
+  const push=(f,i)=>{let n=heap.length;heap.push([f,i]);while(n){const p=n-1>>1;if(heap[p][0]<=f)break;heap[n]=heap[p];n=p}heap[n]=[f,i]}
+  const pop=()=>{const r=heap[0],e=heap.pop();if(heap.length){let n=0;for(;;){let c=2*n+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=e[0])break;heap[n]=heap[c];n=c}heap[n]=e}return r}
+  const far=i=>hypot(i%W-tx,floor(i/W)-ty)
+  cost[s]=0;push(far(s)*.55,s);let best=s,bd=far(s)
+  for(let k=0;k<5000&&heap.length;k++){
+    const i=pop()[1],cx=i%W,cy=floor(i/W),d=far(i)
+    if(d<bd){bd=d;best=i}
+    if(d<=stop)break
+    for(let q=0;q<8;q++){
+      const dx=[1,-1,0,0,1,1,-1,-1][q],dy=[0,0,1,-1,1,-1,1,-1][q],nx=cx+dx,ny=cy+dy
+      if(nx<2||ny<2||nx>W-3||ny>W-3)continue
+      const j=id(nx,ny),h=height(g,i),shut=j=>closed(g,j,h)
+      if(shut(j)||q>3&&(shut(id(nx,cy))||shut(id(cx,ny))))continue
+      const c=cost[i]+(q>3?1.41:1)*(road(g,j)?.58:1+min(1,abs(height(g,j)-h)))
+      if(c<cost[j]-1e-4){cost[j]=c;from[j]=i;push(c+far(j)*.55,j)}
+    }
   }
-  if(g.res.straw>=1)around(g,b,12,i=>{
-    if(!(g.straw[i]>0&&g.straw[i]<.35)||g.green[i]>.6||busy.has(i))return
-    const x=i%W,y=floor(i/W),v=9-hypot(x-cx,y-cy)*.5
-    if(v>score){score=v;best={x,y,job:'relay'}}
-  })
-  around(g,b,12,i=>{
-    if(g.green[i]<=.05||g.sand[i]<.4||busy.has(i))return
-    const x=i%W,y=floor(i/W),v=6+g.sand[i]-hypot(x-cx,y-cy)*.3
-    if(v>score){score=v;best={x,y,job:'clear'}}
-  })
-  return best
+  const out=[];for(let i=best;i!==s&&i>=0;i=from[i])out.push([i%W,floor(i/W)])
+  return out.reverse()
 }
-function crews(g,dt){
-  const quick=g.techs.includes('crews'),shelter=g.wind>.72&&!quick
-  if(g.frame%60===0)for(const b of g.buildings)if(b.k==='habitat'){
-    const want=floor((b.folk||0)/2),mine=g.crews.filter(c=>c.home===b.id),[x,y]=mid(b)
+const road = (g,i) => g.paved[i]&&g.sand[i]<.3
+// Two at the Hearth, one per storehouse, and everyone who has come home
+export function muster(g){
+  for(const b of g.buildings){
+    const want=b.k==='core'?2:b.k==='yard'?1:b.k==='habitat'?floor(b.folk||0):0,mine=g.hands.filter(w=>w.home===b.id)
     if(mine.length<want){
-      if(!g.stats.crews){g.stats.crews=1;say(g,'folk','A crew is ready. They tend plants, fences and straw near home.',x,y)}
-      g.crews.push({home:b.id,x,y,s:'rest',t:1,n:mine.length})
+      const [x,y]=mid(b)
+      if(b.k==='habitat'&&!g.stats.helpers){g.stats.helpers=1;say(g,'folk','Someone has come home. They will carry, build and tend.',x,y)}
+      for(let n=mine.length;n<want;n++)g.hands.push({home:b.id,bot:b.k!=='habitat',n:0,x:x+(n%2?1:-1)*.6,y:y+KINDS[b.k].size/2+.4,s:'rest',t:n*.5})
     }
-    if(mine.length>want)g.crews.splice(g.crews.indexOf(mine.at(-1)),1)
+    for(let n=want;n<mine.length;n++){const w=mine[n];if(w.n)grant(g,{[w.good]:w.n});g.hands.splice(g.hands.indexOf(w),1)}
   }
-  const busy=new Set(g.crews.filter(c=>c.job&&c.s!=='home').map(c=>id(c.tx,c.ty)))
-  for(const c of g.crews){
-    const [hx,hy]=mid(g.byId.get(c.home)),pace=quick?1.5:1
-    if(shelter&&c.s!=='rest'){c.s='home';c.job=null}
-    if(c.s==='rest'){
-      c.t-=dt
-      if(c.t<=0&&!shelter){
-        const k=chore(g,g.byId.get(c.home),busy);c.t=2
-        if(k){Object.assign(c,{tx:k.x,ty:k.y,job:k.job,s:'go'});busy.add(id(k.x,k.y))}
-      }
-      continue
-    }
-    if(c.s==='work'){
-      c.t-=dt*pace
-      if(c.t<=0){
-        const i=id(c.tx,c.ty),f=g.occ[i]>0&&g.byId.get(g.occ[i])
-        if(c.job==='raise'&&f&&f.k==='fence'){lock(g,[i]);f.lvl++;g.stats.raised++;g.rev++}
-        if(c.job==='relay'&&g.res.straw>=1&&g.straw[i]>0){g.res.straw--;g.straw[i]=1}
-        if(c.job==='clear')take(g,i,6)
-        const k=chore(g,g.byId.get(c.home),busy)
-        c.job=k?.job||null
-        if(k)Object.assign(c,{tx:k.x,ty:k.y,s:'go'});else c.s='home'
-      }
-      continue
-    }
-    const tx=c.s==='go'?c.tx:hx,ty=c.s==='go'?c.ty:hy,q=hypot(tx-c.x,ty-c.y),v=2.6*pace*dt
-    if(q<=v+.45){if(c.s==='go'){c.s='work';c.t=2.5}else{c.s='rest';c.t=1}}
-    else{c.x+=(tx-c.x)/q*v;c.y+=(ty-c.y)/q*v}
+}
+const carry = (g,w) => (w.bot?10:8)*(g.techs.includes('carts')?2:1)
+const seek = (g,to) => to&&(to.b?g.byId.get(to.b):g.plans.find(p=>p.id===to.p))
+function errandFor(g,w){
+  const booked={},out={},busy=new Set(),key=to=>to.b?'b'+to.b:'p'+to.p
+  for(const o of g.hands)if(o!==w&&o.s!=='rest'){
+    if(o.job==='haul'){const k=key(o.to)+o.good;booked[k]=(booked[k]||0)+o.n+(o.s==='get'?o.want:0);if(o.s==='get')out[o.from+o.good]=(out[o.from+o.good]||0)+o.want}
+    else if(o.tx!==undefined)busy.add(id(o.tx,o.ty))
   }
+  const spare=(b,q)=>gives(b,q)?has(b,q)-(out[b.id+q]||0):0,dist=(m,x,y)=>hypot(m[0]-x,m[1]-y),full=carry(g,w)
+  let best=null,score=-1e9
+  const offer=(v,job)=>{if(v>score){score=v;best=job}}
+  // Bring q to a place that needs it, from whichever pile makes the shortest round
+  const fetch=(rank,to,at,q,need,least)=>{
+    if(need<.01)return
+    for(const b of g.buildings){
+      const a=spare(b,q);if(a<min(least,need)-.001||to.b===b.id||isStore(b)&&to.store)continue
+      const m=mid(b);offer(rank-(dist(m,w.x,w.y)+dist(m,...at))*.45+min(a,need,full)*.15,{job:'haul',s:'get',from:b.id,to:{b:to.b,p:to.p},good:q,want:min(a,need,full)})
+    }
+  }
+  const sites=g.plans.map(p=>({p,at:mid(p)})).sort((m,n)=>dist(m.at,w.x,w.y)-dist(n.at,w.x,w.y)).slice(0,14)
+  for(const {p,at} of sites){
+    for(const q of GOODS){
+      const need=lacks(p,q)-(booked['p'+p.id+q]||0)
+      // Fill the arms: neighbouring plans want the same thing
+      if(need>0)fetch(32,{p:p.id},at,q,max(need,min(full,sites.reduce((n,s)=>n+(dist(s.at,...at)<9?lacks(s.p,q):0),0))),1)
+    }
+    if(!w.bot&&ready(p)&&!busy.has(id(p.x,p.y)))offer(34-dist(at,w.x,w.y)*.5,{job:'build',s:'go',to:{p:p.id},tx:p.x,ty:p.y})
+  }
+  for(const b of g.buildings){
+    const at=mid(b)
+    for(const q of ['sand','scrap'])if(eats(b,q)&&b.ok)fetch(22+(has(b,q)<6?5:0),{b:b.id},at,q,room(b,q)-(booked['b'+b.id+q]||0)-(q==='sand'?4:4),4)
+  }
+  for(const b of g.buildings)if(b.k==='fence'&&b.lvl<DUNE&&!ripe(b))fetch(13,{b:b.id},[b.x,b.y],'sand',room(b,'sand')-(booked['b'+b.id+'sand']||0)-b.sand/UNIT,3)
+  // Clear finished goods into the nearest store with room
+  for(const b of g.buildings)if(['kiln','smelter','sifter','habitat'].includes(b.k))for(const q of GOODS){
+    const a=spare(b,q);if(a<5)continue
+    const at=mid(b);let to=null,bd=1e9
+    for(const s of g.buildings)if(isStore(s)&&room(s,q)-(booked['b'+s.id+q]||0)>=5){const d=dist(mid(s),...at);if(d<bd){bd=d;to=s}}
+    if(to)offer(18+a/(HOLD[b.k][q])*10-(dist(at,w.x,w.y)+bd)*.45,{job:'haul',s:'get',from:b.id,to:{b:to.id},good:q,want:min(a,full,room(to,q))})
+  }
+  if(!w.bot){
+    const home=g.byId.get(w.home),[hx,hy]=mid(home),reach=16
+    for(const f of g.buildings)if(ripe(f)&&!busy.has(id(f.x,f.y))){
+      const d=hypot(f.x-hx,f.y-hy);if(d<=reach)offer(30-hypot(f.x-w.x,f.y-w.y)*.5,{job:'raise',s:'go',tx:f.x,ty:f.y})
+    }
+    // Scrap gangs range far beyond what the drones can see
+    if(g.res.scrap+g.res.metal<60)for(const k of g.wrecks){
+      const d=hypot(k.x-hx,k.y-hy);if(d>34||busy.has(id(k.x,k.y)))continue
+      offer((g.res.scrap+g.res.metal<25?33:24)-d*.45,{job:'salvage',s:'go',tx:k.x,ty:k.y})
+    }
+    if(score<14)around(g,home,12,i=>{
+      if(g.green[i]<=.05||g.sand[i]<.4||g.occ[i]||busy.has(i))return
+      const x=i%W,y=floor(i/W);offer(12+g.sand[i]-hypot(x-w.x,y-w.y)*.4,{job:'clear',s:'go',tx:x,ty:y})
+    })
+  }
+  return best&&score>-14?best:null
+}
+// Returns true on arrival
+function walk(g,w,x,y,stop,v){
+  const d=hypot(x-w.x,y-w.y)
+  if(d<=stop)return true
+  if(!w.way||w.goal!==id(round(x),round(y))){w.way=path(g,w.x,w.y,x,y,stop);w.goal=id(round(x),round(y))}
+  while(w.way.length&&hypot(w.way[0][0]-w.x,w.way[0][1]-w.y)<.3)w.way.shift()
+  const [tx,ty]=w.way[0]||[x,y],q=hypot(tx-w.x,ty-w.y)||1,k=min(v,q)
+  w.x+=(tx-w.x)/q*k;w.y+=(ty-w.y)/q*k
+  return false
+}
+function release(w){w.s='rest';w.job=null;w.t=.3;w.way=null;w.tx=undefined}
+function labour(g,dt){
+  if(g.frame%60===0)muster(g)
+  const shifts=g.techs.includes('shifts')
+  for(const w of g.hands){
+    const home=g.byId.get(w.home),i=id(round(w.x),round(w.y)),brisk=!w.bot&&shifts?1.5:1
+    const v=(w.bot?1.5:2.3)*brisk*(road(g,i)?1.8:g.sand[i]>1?.8:1)*dt
+    // People wait storms out at home; machines plod on
+    const hide=!w.bot&&!shifts&&g.wind>.72
+    if(hide&&!w.n&&w.job!=='home'){w.job='home';w.s='home';w.way=null;w.tx=undefined}
+    if(w.s==='rest'){
+      w.t-=dt
+      if(w.t<=0&&!hide){
+        const j=errandFor(g,w);w.t=1+rnd(g)*.5
+        if(j){Object.assign(w,j);w.way=null}
+        else if(hypot(w.x-mid(home)[0],w.y-mid(home)[1])>4){w.s='home';w.job='home';w.way=null}
+      }
+    } else if(w.s==='home'){
+      const [x,y]=mid(home);if(walk(g,w,x,y,KINDS[home.k].size/2+.8,v))release(w)
+      else if(!hide&&g.frame%90===0&&w.job==='home'){const j=errandFor(g,w);if(j){Object.assign(w,j);w.way=null}}
+    } else if(w.s==='get'){
+      const b=g.byId.get(w.from);if(!b||!seek(g,w.to)||!gives(b,w.good)){release(w);continue}
+      const [x,y]=mid(b)
+      if(walk(g,w,x,y,KINDS[b.k].size/2+.9,v)){w.n=min(w.want,has(b,w.good));b.store[w.good]-=w.n;w.s='put';w.way=null}
+    } else if(w.s==='put'){
+      let t=seek(g,w.to)
+      // A finished or cancelled site leaves goods in hand: pass them on, or put them away
+      if(!t||w.to.p&&lacks(t,w.good)<=0){
+        t=g.plans.filter(p=>lacks(p,w.good)>0).map(p=>({p,d:hypot(p.x-w.x,p.y-w.y)})).filter(o=>o.d<12).sort((m,n)=>m.d-n.d)[0]?.p
+        if(t)w.to={p:t.id}
+        else{t=nearestB(g,w,b=>isStore(b)&&room(b,w.good)>=1)?.b||g.buildings[0];w.to={b:t.id}}
+        w.way=null
+      }
+      const [x,y]=mid(t),size=KINDS[t.k].size
+      if(walk(g,w,x,y,size/2+.9,v)){
+        if(w.to.p){const n=min(w.n,lacks(t,w.good));t.got[w.good]=(t.got[w.good]||0)+n;w.n-=n;g.stats.hauled+=n}
+        else{const n=isStore(t)&&room(t,w.good)<w.n?w.n:min(w.n,room(t,w.good));t.store[w.good]=has(t,w.good)+n;w.n-=n;g.stats.hauled+=n;if(w.n>.01)w.to={b:g.buildings[0].id}}
+        if(w.n<=.01){w.n=0;release(w)}
+      }
+    } else if(w.s==='go'){
+      if(w.job==='build'&&!seek(g,w.to)){release(w);continue}
+      if(walk(g,w,w.tx,w.ty,1.6,v)){w.s='work';w.t=2.2}
+    } else if(w.s==='work'){
+      if(w.job==='build'){
+        const p=seek(g,w.to);if(!p||!raise(g,p,dt*.6*brisk))release(w)
+        continue
+      }
+      w.t-=dt*brisk
+      if(w.t<=0){
+        const i=id(w.tx,w.ty),f=g.occ[i]>0&&g.byId.get(g.occ[i])
+        if(w.job==='raise'&&f&&f.k==='fence'){heap(g,i,f)}
+        if(w.job==='clear')take(g,i,6)
+        const k=w.job==='salvage'&&g.wrecks.find(k=>k.x===w.tx&&k.y===w.ty)
+        if(k){
+          w.n=salvage(g,k,carry(g,w));w.good='scrap'
+          const to=nearestB(g,w,b=>b.k==='smelter'&&b.ok&&room(b,'scrap')>4)||nearestB(g,w,b=>!eats(b,'scrap')&&room(b,'scrap')>4)
+          Object.assign(w,{job:'haul',s:'put',to:{b:(to?.b||g.buildings[0]).id},way:null,tx:undefined});continue
+        }
+        release(w)
+      }
+    }
+  }
+}
+// Fix what the fence has caught, and broaden its foot, so the dune can climb
+function heap(g,i,f){
+  const n=has(f,'sand');f.store.sand=0;g.sand[i]+=n*UNIT;g.debt-=n*UNIT
+  lock(g,[i]);f.lvl++;g.stats.raised++;g.rev++
+  for(let k=0;k<8;k+=2){const j=id(i%W+SIDES[k],floor(i/W)+SIDES[k+1]);if(!g.occ[j]&&!g.paved[j]){const m=g.sand[j]*.5;g.sand[j]-=m;g.floor[j]+=m}}
+  if(f.lvl>=DUNE){g.green[i]=.7;say(g,'dune',g.stats.duned?'':'A dune is finished and planted. It will hold far more than a wall.',f.x,f.y);g.stats.duned=1}
 }
 
 // ───────────── Life, once a second ─────────────
@@ -756,9 +988,9 @@ function life(g){
     const a=rnd(g)*2*PI;sow(g,id(round(b.x+.5+cos(a)*1.9),round(b.y+.5+sin(a)*1.9)))
   }
   seep(g)
-  const rot=(1+max(0,g.wind-.5)*2)/(g.techs.includes('weave')?700:350)
+  const rot=(1+max(0,g.wind-.5)*2)/420
   for(let i=0;i<N;i++){
-    if(g.straw[i]>0)g.straw[i]=max(0,g.straw[i]-rot)
+    if(g.straw[i]>0){g.straw[i]=max(0,g.straw[i]-rot);if(!g.green[i]&&rnd(g)<.06)sow(g,i)}
     let v=g.green[i]
     if(v<=0)continue
     const s=g.sand[i]
@@ -766,8 +998,8 @@ function life(g){
     if(s>0){const r=min(s,.004+.022*v*(1+wet[i]));g.sand[i]-=r;g.floor[i]+=r}
     if(s>.55)v-=.025*(s-.35)
     // Dry ground cannot carry a full canopy, unless something waters it
-    else if(g.aqua[i]<.06&&wet[i]<.1&&!g.rain)v+=v>.4?-.004:0
-    else if(v<1)v+=(g.straw[i]>0?1.5:1)*(.004+.02*wet[i]+(g.rain?.02:0))*(tend[i]?1.8:1)
+    else if(g.aqua[i]<.06&&wet[i]<.1&&!g.rain&&!g.straw[i])v+=v>.4?-.004:0
+    else if(v<1)v+=(g.straw[i]>0?3:1)*(.004+.02*wet[i]+(g.rain?.02:0))*(tend[i]?1.8:1)
     if(v<=0){g.green[i]=0;loosen(g,i);continue}
     g.green[i]=min(1,v)
     g.aqua[i]=max(0,g.aqua[i]-v*(isTree(g,i)?.004:.0007))
@@ -775,6 +1007,16 @@ function life(g){
       const k=floor(rnd(g)*4)*2;sow(g,id(i%W+SIDES[k],floor(i/W)+SIDES[k+1]))
     }
   }
+  // A planted dune climbs with whatever banks against it, so nothing ever ramps over
+  for(const f of g.buildings)if(f.k==='fence'&&f.lvl>=DUNE){
+    const i=id(f.x,f.y)
+    for(let k=0;k<8;k+=2){
+      const j=id(f.x+SIDES[k],f.y+SIDES[k+1]),over=height(g,j)-g.floor[i]-.2
+      if(over>0&&g.sand[j]>0&&!g.occ[j]){const m=min(over/2,g.sand[j],.2);g.sand[j]-=m;g.floor[i]+=m;g.rev++}
+    }
+  }
+  // Wherever the ground is wet enough, the desert flowers on its own
+  for(let n=0;n<30;n++){const i=floor(rnd(g)*N);if(g.aqua[i]>.44&&rnd(g)<(g.aqua[i]-.4)*1.5)sow(g,i)}
   census(g)
 }
 // Neighbouring ground shares water. Rain soaks best where roots have opened the soil.
@@ -782,16 +1024,17 @@ function seep(g){
   const a=g.aqua,b=new Float32Array(N)
   for(let i=0;i<N;i++){
     const x=i%W,y=floor(i/W),n=(a[id(x+1,y)]+a[id(x-1,y)]+a[id(x,y+1)]+a[id(x,y-1)])/4
-    b[i]=clamp(a[i]+(n-a[i])*.12+(g.rain?(g.paved[i]||g.occ[i]===-1?0:.0006+.0035*g.green[i]):0),0,1)
+    b[i]=clamp(a[i]+(n-a[i])*.35+(g.rain?(g.paved[i]||g.occ[i]===-1?0:.0006+.0035*g.green[i]):0),0,1)
   }
   g.aqua=b
 }
 function sow(g,i){
-  if(g.occ[i]||g.paved[i]||g.green[i]>0||g.rock[i]>1)return
+  if(g.occ[i]||g.paved[i]||g.green[i]>0||g.rock[i]>1||g.plans.some(p=>tiles(p.k,p.x,p.y).includes(i)))return
   lock(g,[i]);g.green[i]=.05
 }
 
 function goals(g){
+  for(const k of g.techs)if(TECHS[k]&&!g.tried.includes(k)){const [a,b]=TECHS[k].now(g);if(a>=b){g.tried.push(k);g.res.ideas=min(99,g.res.ideas+3);say(g,'tried',`${TECHS[k].name} put to use. 3 ideas gained`)}}
   const q=GOALS[g.goal]
   if(!q)return
   const [a,b]=q.now(g)
@@ -803,7 +1046,7 @@ function goals(g){
 export function step(g){
   const dt=1/HZ
   g.t+=dt;g.frame++
-  move(g,dt);work(g,dt);fly(g,dt);crews(g,dt);weather(g,dt);drift(g,dt)
+  move(g,dt);work(g,dt);fly(g,dt);labour(g,dt);weather(g,dt);drift(g,dt)
   if(g.frame%6===0)economy(g,.1)
   if(g.frame%60===0){life(g);goals(g)}
 }
@@ -811,7 +1054,7 @@ export function step(g){
 // ───────────── Saves ─────────────
 const ARRAYS={floor:Float32Array,sand:Float32Array,rock:Float32Array,green:Float32Array,straw:Float32Array,aqua:Float32Array,paved:Uint8Array}
 export function save(g){
-  const o={...g,events:[]}
+  const o={...g,events:[],hands:g.hands.map(({fx,fy,fa,...w})=>w),agent:{...g.agent,aim:undefined,swap:null}}
   for(const k of ['occ','byId','links','rev'])delete o[k]
   for(const k in ARRAYS){
     const u=new Uint8Array(g[k].buffer,g[k].byteOffset,g[k].byteLength);let s=''
@@ -833,7 +1076,18 @@ export function load(text){
     const u=Uint8Array.from(atob(g[k]),c=>c.charCodeAt(0));g[k]=new ARRAYS[k](u.buffer)
     if(g[k].length!==N)throw Error('Damaged save')
   }
-  g.agent.ix=g.agent.iy=0
-  index(g);link(g);census(g)
+  // Before goods were physical, everything was in one pool. It wakes up in the Hearth.
+  if(!g.hands){
+    const old=g.res,c=g.buildings[0];g.hands=[];g.tried=[];g.agent.hold={};delete g.crews
+    c.store={sand:old.sand||0,brick:old.brick||0,metal:old.metal||0,straw:old.straw||0}
+    for(const b of g.buildings.slice(1)){if(HOLD[b.k])b.store={};if(b.k==='fence')b.lvl=min(DUNE,b.lvl);if(b.k==='moon')b.given=0}
+    for(const d of g.drones)if(d.what==='metal')d.what='scrap'
+    g.techs=g.techs.map(k=>({crews:'shifts',weave:'moons'})[k]||k)
+    g.plans=g.plans.map(p=>({id:g.next++,k:p.k,x:p.x,y:p.y,p:0,got:p.paid?Object.fromEntries(GOODS.map(q=>[q,cost(p.k,q)])):{}}))
+    Object.assign(g.stats,{metal:g.stats.metal||0,hauled:0});if(g.goal>=3)g.goal=g.won?GOALS.length:g.goal+1
+  }
+  g.agent.ix=g.agent.iy=0;g.agent.aim=undefined
+  index(g);link(g);census(g);if(!g.hands.length)muster(g)
+  tally(g)
   return g
 }

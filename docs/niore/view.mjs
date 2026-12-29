@@ -1,11 +1,12 @@
 import * as T from './three-0.180.0/three.module.min.js'
-import {W, N, KINDS, REACH, id, mid, clamp, daylight, why, isTree} from './sim.mjs'
+import {W, N, KINDS, REACH, id, mid, clamp, daylight, why, isTree, sheltered, GOODS, HOLD, DUNE, ROVER, cargo, ready} from './sim.mjs'
 import {KIND, MODELS} from './models.mjs'
 
 const {sin, cos, PI, abs, max, min, floor, round, hypot} = Math
 export const YAW = .42
 // What each structure reaches, drawn while placing or inspecting it
-const RADIUS = {irrigator:4,habitat:5,depot:9,relay:12,study:12,moon:4,drill:3}
+const RADIUS = {irrigator:4,habitat:5,depot:9,relay:12,study:12,moon:8,drill:3}
+const WATERY = ['moon','drill','plant','irrigator','condenser','water'], WINDY = ['wall','fence','straw','shelter']
 const V = T.Vector3
 const rand = n => {const v=sin(n*127.1+311.7)*43758.5453;return v-floor(v)}
 
@@ -39,7 +40,7 @@ export function createView(canvas){
 
   // ── Terrain ──
   const data=new Float32Array(N*4),map=new T.DataTexture(data,W,W,T.RGBAFormat,T.FloatType)
-  const uniforms={uMap:{value:map},uAt:{value:new T.Vector2()},uTime:{value:0},uWind:{value:new T.Vector2(1,0)},uPush:{value:new T.Vector2()},uGale:{value:0},uFlow:{value:new T.Vector2()},uWet:{value:0},uDamp:{value:0}}
+  const uniforms={uMap:{value:map},uAt:{value:new T.Vector2()},uTime:{value:0},uWind:{value:new T.Vector2(1,0)},uPush:{value:new T.Vector2()},uGale:{value:0},uFlow:{value:new T.Vector2()},uWet:{value:0},uDamp:{value:0},uShade:{value:0}}
   const SPAN=92,RES=innerWidth<700?2.5:3
   const plane=new T.PlaneGeometry(SPAN,SPAN,SPAN*RES,SPAN*RES).rotateX(-PI/2)
   const terrainMat=new T.MeshLambertMaterial()
@@ -48,7 +49,7 @@ export function createView(canvas){
     s.vertexShader=GLSL+'varying vec2 vP;varying vec4 vG;varying float vSlope;\n'+s.vertexShader
       .replace('#include <beginnormal_vertex>','vec4 gv;vec2 gs;ground(position.xz+uAt,gv,gs);vec3 objectNormal=normalize(vec3(-gs.x,1.,-gs.y));')
       .replace('#include <begin_vertex>','vec3 transformed=vec3(position.x,gv.r,position.z);vP=position.xz+uAt;vG=gv;vSlope=length(gs);')
-    s.fragmentShader=`varying vec2 vP;varying vec4 vG;varying float vSlope;uniform float uTime,uWet,uGale,uDamp;uniform vec2 uPush,uWind,uFlow;
+    s.fragmentShader=`varying vec2 vP;varying vec4 vG;varying float vSlope;uniform float uTime,uWet,uGale,uDamp,uShade;uniform vec2 uPush,uWind,uFlow;
       float hash(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
       float ripple(vec2 p){float w=noise(p*.55)*5.+noise(p*1.7)*1.3;return sin(dot(p,vec2(8.6,4.1))+w);}
@@ -68,14 +69,22 @@ export function createView(canvas){
         c=mix(c,vec3(.45,.29,.15),smoothstep(.03,.22,g)*.75);
         c=mix(c,grass,smoothstep(.22,.62,g));
         c*=1.-uWet*.22;
+        // Wet ground is darker and cooler all the time, so water can be seen spreading
+        float soaked=smoothstep(.30,.62,vG.a+(broad-.5)*.05)*(1.-uShade)*(1.-uDamp);
+        c=mix(c,c*vec3(.56,.60,.62),soaked*.85);
         // Sheets of loose grains stream along the wind, close to the ground
         vec2 q=vec2(dot(vP,uWind)*.16-uFlow.x,dot(vP,vec2(-uWind.y,uWind.x))*2.1);
         q.y+=noise(q*vec2(1.,.3))*1.1;
         float sheet=smoothstep(.52,.86,noise(q)*.65+noise(q*vec2(2.1,2.7)+7.)*.35)*(.12+.75*uGale)*(1.-uWet)*(1.-smoothstep(.1,.5,vG.g));
         diffuseColor.rgb=mix(c,vec3(.93,.68,.40),sheet);
         // Groundwater, shown while choosing where to trap, plant or pump
-        vec3 dampInk=mix(vec3(.62,.26,.12),vec3(.03,.36,.62),smoothstep(.02,.5,vG.a));
-        diffuseColor.rgb=mix(diffuseColor.rgb,dampInk,uDamp*.6);`)
+        vec3 dampInk=mix(mix(vec3(.60,.20,.07),vec3(.72,.55,.25),smoothstep(.02,.22,vG.a)),mix(vec3(.10,.42,.50),vec3(.01,.16,.50),smoothstep(.45,.85,vG.a)),smoothstep(.22,.42,vG.a));
+        // A contour every tenth, creeping outward as water spreads
+        float level=vG.a*10.,edge=fwidth(level)+.0001,line=1.-smoothstep(edge*.6,edge*1.7,min(fract(level),1.-fract(level)));
+        dampInk=mix(dampInk,vec3(.75,.93,.95),line*.6*step(.06,vG.a));
+        diffuseColor.rgb=mix(diffuseColor.rgb,dampInk,uDamp*.72);
+        vec3 shadeInk=mix(vec3(.66,.22,.08),vec3(.10,.50,.38),smoothstep(.25,.75,vG.a));
+        diffuseColor.rgb=mix(diffuseColor.rgb,shadeInk,uShade*.5);`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         {float loose=smoothstep(.05,.4,vG.b)*(1.-smoothstep(.1,.5,vG.g))*(1.-smoothstep(.6,1.1,vSlope));
         vec2 q=vP-uPush,e=vec2(.05,0.);float r=ripple(q);
@@ -136,14 +145,18 @@ export function createView(canvas){
   const rotors=pool(MODELS.rotor,solid,16),drones=pool(MODELS.drone,solid,16),loads=pool(MODELS.load,solid,16)
   const wrecks=pool(MODELS.wreck,solid,32),rocks=pool(MODELS.rock,solid,512),cisterns=pool(MODELS.cistern,solid,3),pools=pool(MODELS.pool,solid,3)
   const straws=pool(KIND.straw,solid,256),ponds=pool(MODELS.pool,solid,16)
+  const piles=Object.fromEntries(GOODS.map(q=>[q,pool(MODELS[q],solid,q==='sand'?48:128)])),borne=Object.fromEntries(GOODS.map(q=>[q,pool(MODELS[q],solid,24)]))
+  const porters=pool(MODELS.porter,solid,8)
   const people=pool(MODELS.person,solid,32),birds=pool(MODELS.bird,solid,40,false),rays=pool(MODELS.ray,solid,8)
   const tufts=pool(MODELS.tuft,leafy,2048),bushes=pool(MODELS.bush,leafy,1024),trees=pool(MODELS.tree,leafy,512)
   const tracks=pool(new T.PlaneGeometry(.2,.17).rotateX(-PI/2),new T.MeshBasicMaterial({color:0x5b2c12,transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),420,false)
+  const bed=Object.fromEntries(GOODS.map(q=>[q,new T.Mesh(MODELS[q],solid)]))
   const every=pools_=>pools_.forEach(p=>p.end())
 
   const rover=new T.Group(),hull=new T.Mesh(MODELS.hull,solid),arm=new T.Mesh(MODELS.arm,solid),wheels=[]
   arm.position.set(-.05,.78,0);rover.add(hull,arm)
   for(const x of [-.42,0,.42])for(const z of [-.36,.36]){const w=new T.Mesh(MODELS.wheel,solid);w.position.set(x,.18,z);rover.add(w);wheels.push(w)}
+  for(const q of GOODS){bed[q].position.set(-.3,.66,0);bed[q].visible=false;rover.add(bed[q])}
   rover.traverse(m=>{m.castShadow=m.receiveShadow=true})
   scene.add(rover)
   const beam=new T.Mesh(new T.CylinderGeometry(.025,.07,1,6,1,true).translate(0,.5,0),new T.MeshBasicMaterial({color:0xffc36b,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending}))
@@ -190,8 +203,9 @@ export function createView(canvas){
   function screen(x,y,h=0){const v=new V(x,ground(x,y)+h,y).project(cam);return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2,v.z]}
 
   const herd=[...Array(8)].map((_,i)=>({x:rand(i+.15)*80,y:rand(i+.85)*80}))
+  let shadeMap=null,shadeAge=0,mix=0,heaps=0
   let first=true,rev=-1,flora=0,spin=0,roll=0,last=null,trail=[],push=0,flash=0
-  const mast={core:3.2,turbine:2.3,relay:2,condenser:1.5,drill:2.2,habitat:1.2,kiln:1.8,depot:1.7,battery:.9,irrigator:.5,solar:.4,cistern:1.2,study:1.4,sifter:1.3}
+  const mast={core:3.2,turbine:2.3,relay:2,condenser:1.5,drill:2.2,habitat:1.2,kiln:1.8,depot:1.7,battery:.9,irrigator:.5,solar:.4,cistern:1.2,study:1.4,sifter:1.3,smelter:2.2,yard:1.6}
   const floorAt=(g,b)=>g.floor[id(b.x,b.y)]
   function lay(g){
     for(const k in kinds)kinds[k].begin()
@@ -220,6 +234,22 @@ export function createView(canvas){
     }
     every([tufts,bushes,trees])
   }
+  // What a building holds is stacked at its foot, so shortage and surplus can be seen
+  const UNITS={brick:8,metal:6,scrap:6,straw:5}
+  function stacks(g){
+    for(const q of GOODS)piles[q].begin()
+    for(const b of g.buildings){
+      if(!b.store||b.k==='fence')continue
+      const list=GOODS.filter(q=>(b.store[q]||0)>=1),[x,y]=mid(b),e=KINDS[b.k].size/2+.34,h=floorAt(g,b)+(g.paved[id(b.x,b.y)]?.05:0)
+      list.forEach((q,n)=>{
+        const side=n>2,px=x+(side?e:(n-1)*.72),py=y+(side?(n-3)*.7-.3:e),n0=b.store[q],base=Math.max(h,g.paved[id(round(px),round(py))]?h:ground(px,py))
+        if(q==='sand'){piles.sand.put(px,base-.03,py,.4+.75*Math.sqrt(min(1,n0/100)),b.id);return}
+        const count=min(18,Math.ceil(n0/UNITS[q]))
+        for(let k=0;k<count;k++){const layer=floor(k/6),c=k%6;piles[q].put(px+(c%2-.5)*.32,base+layer*.125,py+(floor(c/2)-1)*.2,1.32,layer%2*.08+(q==='scrap'?k:0))}
+      })
+    }
+    for(const q of GOODS)piles[q].end()
+  }
   function mesas(g){
     rocks.begin()
     for(let i=0;i<N;i++)if(g.rock[i]>1.5){
@@ -239,16 +269,20 @@ export function createView(canvas){
     // dt is world time and is zero while paused; real always advances the camera
     if(first){mesas(g);rev=-1;flora=0;look.set(g.agent.x,1,g.agent.y);last=null;trail=[]}
     const k=first?1:1-Math.exp(-dt*5)
+    const topic=ui.tool||ui.picked?.k||ui.map,windy=WINDY.includes(topic),watery=WATERY.includes(topic)
+    if(windy){shadeAge-=real;if(!shadeMap||shadeAge<=0){shadeAge=1;shadeMap=sheltered(g,g.storm.a)}mix=.6}
+    else{shadeMap=null;mix=max(0,mix-real)}
     for(let i=0;i<N;i++){
       const j=i*4
       data[j]+=(g.floor[i]+g.sand[i]-data[j])*k
       data[j+1]+=(g.green[i]-data[j+1])*k
-      data[j+3]+=(g.aqua[i]-data[j+3])*k
+      data[j+3]+=((shadeMap?shadeMap[i]:g.aqua[i])-data[j+3])*(shadeMap||mix>0?1-Math.exp(-real*9):k)
       data[j+2]+=((g.paved[i]?.5:g.sand[i]+max(0,g.floor[i]-g.rock[i]))-data[j+2])*k
     }
     map.needsUpdate=true;first=false
     if(g.rev!==rev){rev=g.rev;lay(g)}
     flora-=dt;if(flora<=0){flora=.5;plants(g)}
+    heaps-=real;if(heaps<=0){heaps=.3;stacks(g)}
 
     const a=g.agent,t=g.t,gale=clamp((g.wind-.3)/.75,0,1)
     // Light: low sun crosses the sky so that every crest keeps a long shadow
@@ -297,6 +331,8 @@ export function createView(canvas){
     }
     const life=45-38*gale
     tracks.begin();for(const [x,y,r,b] of trail)if(t-b<life)for(const s of [-.36,.36]){const u=x-sin(r)*s,w=y+cos(r)*s;tracks.put(u,ground(u,w)+.035,w,1-(t-b)/life*.6,-r)};tracks.end()
+    const most=GOODS.reduce((m,q)=>(a.hold[q]||0)>(a.hold[m]||0)?q:m,'sand'),full=cargo(a.hold)/ROVER
+    for(const q of GOODS){bed[q].visible=q===most&&full>.02;bed[q].scale.setScalar(q==='sand'?.35+.45*Math.sqrt(full):1+1.5*full)}
     beam.visible=!!a.act
     if(a.act){
       const ty=ground(a.act.x,a.act.y)+(a.act.s==='build'?.5:.1),from=hit.set(a.x,h+.95,a.y),to=new V(a.act.x+sin(t*9)*.25,ty,a.act.y+cos(t*11)*.25)
@@ -306,29 +342,31 @@ export function createView(canvas){
     } else arm.rotation.y*=.92
 
     // Machines and life
-    for(const p of [rotors,drones,loads,wrecks,cisterns,pools,ponds,people,birds,rays])p.begin()
+    for(const p of [rotors,drones,loads,wrecks,cisterns,pools,ponds,porters,...Object.values(borne),people,birds,rays])p.begin()
     spin+=dt*(1+g.wind*g.wind*16)
     const face=PI/2-g.wa+PI
     for(const b of g.buildings){
       if(b.k==='turbine')rotors.put(b.x+sin(face)*.05,floorAt(g,b)+2.45,b.y+cos(face)*.05,1,face,0,spin*(b.eff>0?(b.lee?.4:1)*(.4+.6*b.eff):0)+b.id)
-      if(b.k==='habitat')for(let n=0,out=g.crews.filter(c=>c.home===b.id&&c.s!=='rest').length*2;n<floor(b.folk||0)-out;n++){
-        // Settlers wander between home and the greenery, and shelter in storms
-        if(g.wind>.75)continue
-        const w=t*.13+n*1.7+b.id,r=1.9+1.6*(.5+.5*sin(w*.7+n)),x=b.x+.5+cos(w+n*1.6)*r,y=b.y+.5+sin(w*.9+n*1.6)*r
-        people.put(x,ground(x,y)+.03+abs(sin(t*6+n))*.03,y,1.25,-w,0,0,[0xd9583a,0x3f7f9c,0xe2a53a,0x7a5a9c][n%4])
-      }
     }
     for(const b of g.buildings)if(b.k==='moon'&&b.pool>.02)ponds.put(b.x+.5,floorAt(g,b)-.12+b.pool*.08,b.y+.55,.32+.36*Math.sqrt(b.pool))
-    for(const c of g.crews)if(c.s!=='rest')for(const q of [-.22,.22]){
-      const w=c.s==='work',x=c.x+q,y=c.y+(w?q*.6:-q)
-      people.put(x,ground(x,y)+.03+abs(sin(t*(w?9:7)+q*9))*.06,y,1.35,0,w?.35*abs(sin(t*6+q*7)):0,0,0xf08a24)
+    for(const [n,w] of g.hands.entries()){
+      const inside=!w.bot&&w.s==='rest'&&(g.wind>.72||w.t>.9)
+      if(w.fx===undefined){w.fx=w.x;w.fy=w.y;w.fa=0}
+      const mx=w.x-w.fx,my=w.y-w.fy,going=hypot(mx,my)>.002&&dt>0
+      if(going){const to=Math.atan2(my,mx);w.fa+=Math.atan2(sin(to-w.fa),cos(to-w.fa))*min(1,dt*9)}
+      w.fx=w.x;w.fy=w.y
+      if(inside)continue
+      const y=ground(w.x,w.y)+(g.paved[id(round(w.x),round(w.y))]?.06:.02),busy=w.s==='work'
+      if(w.bot)porters.put(w.x,y,w.y,1.15,-w.fa)
+      else people.put(w.x,y+(going?abs(sin(t*9+n))*.05:0),w.y,1.35,-w.fa,busy?.35*abs(sin(t*6+n)):0,0,[0xd9583a,0x3f7f9c,0xe2a53a,0x7a5a9c][n%4])
+      if(w.n)borne[w.good].put(w.x+cos(w.fa)*(w.bot?-.1:.17),y+(w.bot?.5:.3),w.y+sin(w.fa)*(w.bot?-.1:.17),w.good==='sand'?.42:w.bot?1.9:1.5,-w.fa)
     }
     for(const d of g.drones){
       const y=ground(d.x,d.y)+(d.s==='rest'?.45:d.s==='dig'?.6:1.5)+sin(t*4+d.n*2)*.05
       d.vh=d.vh===undefined?y:d.vh+(y-d.vh)*min(1,dt*4)
       const tx=d.s==='go'?d.tx:d.s==='back'?g.byId.get(d.home).x+.5:d.x+1,ty=d.s==='go'?d.ty:d.s==='back'?g.byId.get(d.home).y+.5:d.y
       drones.put(d.x,d.vh,d.y,1.15,-Math.atan2(ty-d.y,tx-d.x),0,d.s==='go'||d.s==='back'?-.12:0)
-      if(d.load)loads.put(d.x,d.vh,d.y)
+      if(d.load)d.what==='scrap'?borne.scrap.put(d.x,d.vh-.3,d.y,1.5):loads.put(d.x,d.vh,d.y)
     }
     for(const w of g.wrecks)wrecks.put(w.x,g.floor[id(w.x,w.y)]+g.sand[id(w.x,w.y)]*.75-.02-(1-w.metal/w.full)*.25,w.y,.95,rand(w.s)*6,0,(rand(w.s+1)-.5)*.3)
     for(const c of g.cisterns){cisterns.put(c.x,g.floor[id(c.x,c.y)]+.05,c.y);if(c.on)pools.put(c.x,g.floor[id(c.x,c.y)]+.05+sin(t*2)*.01,c.y)}
@@ -343,14 +381,15 @@ export function createView(canvas){
       r.x=near(r.x+g.wx*pace-g.wy*sway,focus.x);r.y=near(r.y+g.wy*pace+g.wx*sway,focus.z)
       if(gale>.45)rays.put(r.x,ground(r.x,r.y)+.75+sin(t*1.7+i)*.3,r.y,1.2+rand(i)*.7,-g.wa,sin(t*2.3+i*2)*.28,.08*sin(t+i))
     }
-    every([rotors,drones,loads,wrecks,cisterns,pools,ponds,people,birds,rays])
+    every([rotors,drones,loads,wrecks,cisterns,pools,ponds,porters,...Object.values(borne),people,birds,rays])
 
     // Plans and the cursor
     for(const q in ghosts)ghosts[q].begin()
     for(const p of g.plans){const [x,y]=mid(p),i=id(p.x,p.y);ghosts[p.k].put(x,g.floor[i]+g.sand[i]+.03-(p.paid?(1-p.p)*.5:0),y,p.paid?.7+.3*p.p:.98)}
     for(const q in ghosts)ghosts[q].end()
     if(cursor){scene.remove(cursor);cursor=null}
-    uniforms.uDamp.value+=((['moon','drill','plant','irrigator'].includes(ui.tool||ui.picked?.k)?1:0)-uniforms.uDamp.value)*(1-Math.exp(-real*6))
+    uniforms.uDamp.value+=((watery?1:0)-uniforms.uDamp.value)*(1-Math.exp(-real*6))
+    uniforms.uShade.value+=((windy?1:0)-uniforms.uShade.value)*(1-Math.exp(-real*6))
     ring.visible=!!ui.tool;if(ring.visible)circle(ring,a.x,a.y,REACH)
     area.visible=false
     if(ui.tool&&ui.hover){
@@ -378,8 +417,8 @@ export function createView(canvas){
     renderer.setPixelRatio(1);renderer.setSize(size,size,false);renderer.setClearColor(0,0)
     for(const k in KIND){
       const m=new T.Mesh(KIND[k],solid);r.add(m)
-      const s={turbine:1.75,relay:1.25,drill:1.45,core:2,solar:.72,irrigator:.68,condenser:.95,battery:.75,pave:.75,plant:.42,wall:1.15,kiln:1.35,depot:1.35,habitat:1.3,moon:1.15,fence:.85,straw:.75,sifter:.95,study:1.3}[k]
-      const y={turbine:1.4,relay:.95,drill:1.05,core:1.2,solar:.2,irrigator:.12,condenser:.6,battery:.25,pave:-.1,plant:.2,wall:.6,kiln:.7,depot:.45,habitat:.4,moon:0,fence:.5,straw:0,sifter:.55,study:.5}[k]
+      const s={turbine:1.75,relay:1.25,drill:1.45,core:2,solar:.72,irrigator:.68,condenser:.95,battery:.75,pave:.75,plant:.42,wall:1.15,kiln:1.35,smelter:1.5,yard:1.35,depot:1.35,habitat:1.3,moon:1.15,fence:.85,straw:.75,sifter:.95,study:1.3}[k]
+      const y={turbine:1.4,relay:.95,drill:1.05,core:1.2,solar:.2,irrigator:.12,condenser:.6,battery:.25,pave:-.1,plant:.2,wall:.6,kiln:.7,depot:.45,habitat:.4,smelter:.75,yard:.55,moon:0,fence:.5,straw:0,sifter:.55,study:.5}[k]
       if(k==='turbine'){const q=new T.Mesh(MODELS.rotor,solid);q.position.set(.05,2.45,.05);q.rotation.y=.7;m.add(q)}
       Object.assign(c,{left:-s,right:s,top:s,bottom:-s});c.updateProjectionMatrix()
       c.position.set(4,y+4.2,7);c.lookAt(0,y,0)

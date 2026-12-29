@@ -10,8 +10,13 @@ Sand is one conserved, simulated material: wind lifts it, hollows and lee
 slopes catch it, walls stop or steer it, paving sheds it and roots lock it.
 Wind never stops. Calm creeps, forecast storms surge.
 
-- **Make:** sand + power → brick. Wrecks → metal. Depot drones dig out buried
-  structures first, then gather. Storms uncover new wrecks.
+- **Make:** kilns fire sand into brick. Smelters melt scrap from wrecks and
+  sifters into metal. Both need power, and someone to supply and empty them.
+- **Move:** sand, brick, scrap, metal and straw exist in a place: a building, a
+  carrier's arms, a building site or the rover's hold of 40. Two slow porters
+  live at the Hearth and one at each storehouse; everyone in a habitat carries
+  too. They pick their own work. Paving is a road, nearly twice as fast.
+  Water, power and ideas travel through the network.
 - **Power:** turbines surge in storms; solar works by day; cells store both.
 - **Water:** condensers draw from air, drills from a finite water table.
   Plants drink from it. Rain, half-moons, cisterns and surplus stores refill it.
@@ -19,17 +24,22 @@ Wind never stops. Calm creeps, forecast storms surge.
   best beside bare hard ground, hold a pool and soak the ground below.
 - **Grow:** irrigators sow and water land. Mature plants need no help, catch
   sand and spread. Habitats near greenery bring people, who tend it faster.
-- **Work together:** every two people form a crew that raises fences, relays
-  straw and clears seedlings within 12 tiles. They choose their own work.
-- **Learn:** people near a Study earn ideas, the only way to unlock fences,
-  straw grids, sifters and better crews. Sifters give metal without wrecks.
+- **Hold the sand:** walls are quick shelter and drifts soon top them. Carriers
+  fill fences with sand and people heap them into planted dunes, which nothing
+  crosses. A closed ring makes a safe basin, at the cost of wind inside it.
+- **Learn:** people near a Study earn ideas. Every technique changes the work and
+  comes with a first job, which earns 3 ideas back.
+- **See the water:** wet ground looks darker and flowers by itself. The water map
+  draws a line for every tenth, and half-moons report what they have changed.
 - **Expand:** relays carry the network out to three buried Old Cisterns.
 
 ## Controls
 - Move: WASD/arrows, or drag anywhere (floating one-thumb stick).
-- Stand still to scoop sand, clear structures and salvage wrecks.
-- Choose a structure, then tap or drag tiles to plan. The agent builds plans
-  within reach and walks to the next affordable plan when idle.
+- Stand still to scoop sand, clear structures and salvage wrecks. The rover
+  unloads beside stores and furnaces, and when idle fetches goods for the
+  nearest plan, builds it, or empties its hold and returns to digging.
+- Pick a group (Make, Move, Shelter, Water, People), then a structure, then tap
+  or drag tiles. All groups fit a phone's width.
 - Tap a structure to inspect. Recycle refunds its full cost.
 - Space or button pauses the world; planning still works. 1×/3× speed.
 
@@ -44,4 +54,4 @@ round-trip, and a scripted player that reaches people. Desktop and portrait
 touch, resize, WebGL failure message, install and offline reload.
 
 ## Out of scope
-Combat, belts, a deeper technique tree, procedural maps, multiplayer, direct drone orders.
+Combat, belts, hunger, individual orders, a deeper technique tree, procedural maps, multiplayer, direct drone orders.

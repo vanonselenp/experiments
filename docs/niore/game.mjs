@@ -1,4 +1,4 @@
-import {create,step,save,load,plan,erase,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,BUILD,GOALS,TECHS,learn,runoff,count,clamp} from './sim.mjs'
+import {create,step,save,load,plan,erase,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,GROUPS,GOALS,TECHS,GOODS,HOLD,ROVER,DUNE,learn,task,ground,cargo,runoff,count,clamp} from './sim.mjs'
 import {createView,YAW} from './view.mjs'
 
 const $=s=>document.querySelector(s),{sin,cos,PI,floor,round,hypot,max,min,abs}=Math
@@ -8,7 +8,7 @@ const canvas=$('#world'),view=createView(canvas),pictures=view.icons()
 let g,resumed=false
 try{const s=store.get(KEY);if(s){g=load(s);resumed=true}}catch(e){console.warn('Save could not be read',e)}
 g||=create()
-const ui={tool:null,hover:null,picked:null,paused:false,title:true,speed:1}
+const ui={tool:null,hover:null,picked:null,paused:false,title:true,speed:1,group:null,map:null,more:false}
 
 // ───────────── Sound: wind is the score ─────────────
 let audio=null,muted=store.get(PREFS)==='off'
@@ -38,41 +38,64 @@ function hum(){
 }
 
 // ───────────── HUD ─────────────
-const RES=[['sand','Sand'],['brick','Brick'],['metal','Metal'],['water','Water'],['power','Power'],['straw','Straw'],['ideas','Ideas'],['folk','People'],['green','Green']]
+const RES=[['sand','Sand'],['brick','Brick'],['scrap','Scrap'],['metal','Metal'],['straw','Straw'],['water','Water'],['power','Power'],['ground','Ground'],['ideas','Ideas'],['folk','People'],['green','Green']]
 $('#res').innerHTML=RES.map(([k,n])=>`<span data-k="${k}">${n} <b>0</b></span>`).join('')
 const chips=Object.fromEntries([...$('#res').children].map(e=>[e.dataset.k,e]))
 const put=(e,s)=>{if(e.textContent!==s)e.textContent=s}
 let toastUntil=0
 function toast(s,secs=4){if(!s)return;put($('#toast'),s);$('#toast').classList.add('on');toastUntil=performance.now()+secs*1000}
 const costText=k=>{const [b,m,w,s,t]=KINDS[k].cost;return [b&&`${b} brick`,m&&`${m} metal`,w&&`${w} water`,s&&`${s} sand`,t&&`${t} straw`].filter(Boolean).join(', ')}
-let shown=''
+// Two levels: what you want to do, then the few structures that do it
+let shown='',trayShown=''
+const seen=new Set(unlocked(g)),FACE={make:'kiln',move:'depot',shelter:'wall',water:'condenser',people:'habitat'}
+const groupOf=k=>Object.keys(GROUPS).find(n=>GROUPS[n].kinds.includes(k))
 function bar(){
   const list=unlocked(g),study=count(g,'study')>0,sig=list.join()+study
   if(sig!==shown){
-    shown=sig;const order=BUILD.filter(k=>list.includes(k))
-    $('#bar').innerHTML=order.map((k,i)=>`<button data-k="${k}" aria-pressed="false"><img src="${pictures[k]}" alt="">${KINDS[k].name}${i<9?`<kbd>${i+1}</kbd>`:''}</button>`).join('')+
-      (order.length?'<button data-k="erase" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>Recycle<kbd>X</kbd></button>':'')+
-      (study?'<button data-k="learn"><svg viewBox="0 0 24 24"><path d="M4 6c3-1 6-1 8 1 2-2 5-2 8-1v12c-3-1-6-1-8 1-2-2-5-2-8-1ZM12 7v12"/></svg>Learn<kbd>L</kbd></button>':'')
+    shown=sig
+    $('#bar').innerHTML=Object.entries(GROUPS).filter(([,o])=>o.kinds.some(k=>list.includes(k))).map(([n,o],i)=>`<button data-g="${n}"><img alt=""><span>${o.name}</span><kbd>${i+1}</kbd></button>`).join('')+
+      (list.length?'<button data-k="erase"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg><span>Recycle</span><kbd>X</kbd></button>':'')+
+      (study?'<button data-k="learn"><svg viewBox="0 0 24 24"><path d="M4 6c3-1 6-1 8 1 2-2 5-2 8-1v12c-3-1-6-1-8 1-2-2-5-2-8-1ZM12 7v12"/></svg><span>Learn</span><kbd>L</kbd></button>':'')
   }
   for(const b of $('#bar').children){
-    const k=b.dataset.k;b.setAttribute('aria-pressed',ui.tool===k)
-    if(k==='learn')b.classList.toggle('ready',Object.keys(TECHS).some(t=>!g.techs.includes(t)&&g.res.ideas>=TECHS[t].cost))
-    else if(k!=='erase')b.classList.toggle('poor',!afford(g,k))
+    const n=b.dataset.g,k=b.dataset.k
+    if(n){
+      const mine=ui.tool&&groupOf(ui.tool)===n,face=pictures[mine?ui.tool:GROUPS[n].kinds.includes(FACE[n])&&list.includes(FACE[n])?FACE[n]:GROUPS[n].kinds.find(k=>list.includes(k))],img=b.firstChild
+      if(img.src!==face)img.src=face
+      put(b.children[1],mine?KINDS[ui.tool].name:GROUPS[n].name)
+      b.setAttribute('aria-pressed',!!mine||ui.group===n);b.setAttribute('aria-expanded',ui.group===n)
+      b.classList.toggle('fresh',GROUPS[n].kinds.some(k=>list.includes(k)&&!seen.has(k)))
+    } else {
+      b.setAttribute('aria-pressed',ui.tool===k)
+      if(k==='learn')b.classList.toggle('ready',Object.keys(TECHS).some(t=>!g.techs.includes(t)&&g.res.ideas>=TECHS[t].cost))
+    }
   }
+  const items=ui.group?GROUPS[ui.group].kinds.filter(k=>list.includes(k)):[],t=items.join()
+  if(t!==trayShown){
+    trayShown=t;$('#tray').hidden=!t
+    $('#tray').innerHTML=items.map((k,i)=>`<button data-k="${k}"><img src="${pictures[k]}" alt=""><span>${KINDS[k].name}</span><small>${costText(k)}</small><kbd>${i+1}</kbd></button>`).join('')
+  }
+  for(const b of $('#tray').children){b.setAttribute('aria-pressed',ui.tool===b.dataset.k);b.classList.toggle('poor',!afford(g,b.dataset.k))}
 }
+function openGroup(n){ui.group=ui.group===n?null:n;ui.picked=null;if(ui.group)for(const k of GROUPS[n].kinds)if(unlocked(g).includes(k))seen.add(k)}
 let infoSig=''
+const LEGEND={water:' <em>Blue ground is wet. Each line is 10%.</em>',shelter:' <em>Green ground is sheltered from the coming storm.</em>'}
+const goodsText=b=>GOODS.filter(q=>(b.store?.[q]||0)>=1).map(q=>`${floor(b.store[q])} ${q}`).join(', ')
 function info(){
   const e=$('#info');let html=''
-  if(ui.tool==='erase')html='<strong>Recycle</strong><p>Tap or drag to cancel plans and remove structures. You get everything back.</p>'
+  if(ui.tool==='erase')html='<strong>Recycle</strong><p>Tap or drag to cancel plans and remove structures. Everything goes back to the Hearth.</p>'
   else if(ui.tool){
     const k=KINDS[ui.tool],bad=ui.hover&&why(g,ui.tool,...ui.hover)
-    html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${ui.tool==='moon'&&ui.hover&&!bad?`<em>Catches ${round(runoff(g,...ui.hover)*100)}% here.</em> `:''}${k.text}</p>`
+    html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${ui.tool==='moon'&&ui.hover&&!bad?`<em>Catches ${round(runoff(g,...ui.hover)*100)}% here.</em> `:''}${k.text}${LEGEND[groupOf(ui.tool)]||''}</p>`
   } else if(ui.picked){
     const b=ui.picked,k=KINDS[b.k]
     if(!g.byId.has(b.id))ui.picked=null
     else {
-      const does=b.k==='turbine'||b.k==='solar'?`Making ${(b.run||0).toFixed(1)} power`:b.k==='habitat'?`${floor(b.folk)} of 4 people`:b.k==='battery'?`${round(g.res.power)} of ${caps(g).power} power stored`:b.k==='drill'?`${b.back?'Storing surplus. ':''}Ground ${round((b.wet||0)*100)}% full`:b.k==='moon'?`${round(b.pool*100)}% full, ground ${round((b.wet||0)*100)}%`:b.k==='fence'?(b.lvl>=5?'Dune is fixed':`Raised ${b.lvl} of 5`):b.k==='sifter'?`${((b.rate||0)*60).toFixed(1)} metal a minute`:b.k==='study'?`${((b.rate||0)*60).toFixed(1)} ideas a minute, ${b.pupils||0} people`:b.k==='core'?`Making ${g.flow.made.toFixed(1)}, using ${g.flow.used.toFixed(1)} power`:b.run>.05?'Working':''
-      html=`<strong>${k.name}</strong><span class="cost">${does}</span><p>${b.note?`<em class="bad">${b.note}.</em> `:''}${k.text}</p>`
+      const does=b.k==='turbine'||b.k==='solar'?`Making ${(b.run||0).toFixed(1)} power`:b.k==='habitat'?`${floor(b.folk)} of 4 people`:b.k==='battery'?`${round(g.res.power)} of ${caps(g).power} power stored`:b.k==='drill'?`${b.back?'Storing surplus. ':''}Ground ${round((b.wet||0)*100)}% full`:b.k==='moon'?`${round(b.pool*100)}% full`:b.k==='fence'?(b.lvl>=DUNE?'Finished dune':`Raised ${b.lvl} of ${DUNE}`):b.k==='sifter'?`${((b.rate||0)*60).toFixed(1)} scrap a minute`:b.k==='study'?`${((b.rate||0)*60).toFixed(1)} ideas a minute, ${b.pupils||0} people`:b.k==='core'?`Making ${g.flow.made.toFixed(1)}, using ${g.flow.used.toFixed(1)} power`:b.run>.05?'Working':''
+      const near=b.k==='moon'?round(ground(g,b,8)*100):0
+      const extra=b.k==='moon'?`<em>Ground within 8 tiles: ${near}%${b.was!==undefined?`, was ${round(b.was*100)}% when dug`:''}.</em> `:HOLD[b.k]&&b.k!=='fence'?`<em>${goodsText(b)?'Holds '+goodsText(b):'Empty'}.</em> `:''
+      const team=b.k==='core'||b.k==='yard'||b.k==='habitat'?g.hands.filter(w=>w.home===b.id):[],crew=team.length?`<em>${team.filter(w=>w.job&&w.job!=='home').length} of ${team.length} at work.</em> `:''
+      html=`<strong>${k.name}</strong><span class="cost">${does}</span><p>${extra}${crew}${b.note?`<em class="bad">${b.note}.</em> `:''}${k.text}</p>`
     }
   }
   if(html!==infoSig){infoSig=html;e.innerHTML=html;e.hidden=!html}
@@ -80,16 +103,25 @@ function info(){
 const clock=s=>`${floor(s/60)}:${String(floor(s%60)).padStart(2,'0')}`
 // World bearing to screen rotation: the camera looks along -z, turned by YAW and tilted
 const bearing=a=>{const x=cos(a)*cos(YAW)-sin(a)*sin(YAW),y=cos(a)*sin(YAW)+sin(a)*cos(YAW);return Math.atan2(x,-y*.76)*180/PI}
+const wetness=[]
 function hud(){
   const r=g.res,c=caps(g)
-  for(const k of ['sand','brick','metal','water','power','straw','ideas']){
+  for(const k of [...GOODS,'water','power','ideas']){
     put(chips[k].lastChild,String(floor(r[k])));chips[k].classList.toggle('full',k!=='power'&&r[k]>=c[k]-.5)
     chips[k].title=`${floor(r[k])} of ${c[k]}`
   }
-  chips.power.classList.toggle('low',g.flow.used>0&&g.flow.sat<.7)
+  const wet=round(ground(g,{x:g.agent.x,y:g.agent.y},6)*100);wetness.push(wet);if(wetness.length>80)wetness.shift()
+  put(chips.ground.lastChild,`${wet}%${wet>wetness[0]?' ↑':wet<wetness[0]?' ↓':''}`);chips.ground.title='How wet the ground is around you'
+  // Later on, loose materials fold away until the panel is tapped
+  const fold=g.goal>=5&&!ui.more
+  chips.sand.hidden=chips.scrap.hidden=fold;chips.power.classList.toggle('low',g.flow.used>0&&g.flow.sat<.7)
   chips.water.classList.toggle('low',r.water<2&&g.goal>3)
   put(chips.folk.lastChild,String(g.people));put(chips.green.lastChild,String(g.greens))
-  chips.folk.hidden=g.goal<4;chips.straw.hidden=g.goal<5;chips.ideas.hidden=g.goal<5;chips.green.hidden=g.goal<3
+  chips.folk.hidden=g.goal<5;chips.straw.hidden=g.goal<6||fold;chips.ideas.hidden=g.goal<6;chips.green.hidden=chips.ground.hidden=g.goal<4;chips.scrap.hidden||=g.goal<2
+  const ld=cargo(g.agent.hold),h=$('#hold');h.hidden=ld<.5
+  if(ld>=.5){put(h.firstChild,`Hold ${round(ld)} of ${ROVER}: ${GOODS.filter(q=>g.agent.hold[q]>=.5).map(q=>q).join(', ')}`);h.classList.toggle('full',ld>=ROVER-.1);h.lastChild.style.setProperty('--p',ld/ROVER)}
+  const job=task(g),e=$('#task');e.hidden=!job;if(job){const [a,b]=job.now(g);put(e,`Try it: ${job.task} (${min(b,floor(a))}/${b})`)}
+  $('#water').setAttribute('aria-pressed',ui.map==='water');$('#water').hidden=g.goal<4
   const q=GOALS[g.goal]
   if(q){const [a,b]=q.now(g);put($('#goal span'),b>1?`${q.text} (${min(b,floor(a))}/${b})`:q.text);$('#goal i').style.setProperty('--p',clamp(a/b,0,1))}
   else {put($('#goal span'),`The ground holds. ${g.stats.storms} storms weathered.`);$('#goal i').style.setProperty('--p',1)}
@@ -112,8 +144,8 @@ function markers(){
   const list=[]
   const far=(x,y)=>hypot(x-g.agent.x,y-g.agent.y)
   if(far(48,48)>14)list.push([48,48,'Hearth','home'])
-  if(g.goal>=6)for(const c of g.cisterns)if(!c.on)list.push([c.x,c.y,c.linked?'Clear the sand':'Old Cistern',''])
-  if(g.res.metal<16&&g.goal>=1&&g.wrecks.length){const w=g.wrecks.reduce((a,b)=>far(a.x,a.y)<far(b.x,b.y)?a:b);list.push([w.x,w.y,'Wreck','scrap'])}
+  if(g.goal>=7)for(const c of g.cisterns)if(!c.on)list.push([c.x,c.y,c.linked?'Clear the sand':'Old Cistern',''])
+  if(g.res.metal+g.res.scrap<18&&g.goal>=1&&g.wrecks.length){const w=g.wrecks.reduce((a,b)=>far(a.x,a.y)<far(b.x,b.y)?a:b);list.push([w.x,w.y,'Wreck','scrap'])}
   marks.forEach((e,i)=>{
     const m=ui.title?null:list[i];e.hidden=!m;if(!m)return
     const [x,y]=view.screen(m[0],m[1],2.2),cx=innerWidth/2,cy=innerHeight/2
@@ -126,9 +158,10 @@ function markers(){
 
 // ───────────── Input ─────────────
 const held=new Set(),stick={on:false,x:0,y:0,px:0,py:0}
+const narrow=()=>innerWidth<700||innerHeight<520
 function choose(k){
   ui.tool=ui.tool===k?null:k;ui.picked=null;ui.hover=null
-  $(`#bar [data-k="${ui.tool}"]`)?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})
+  if(k==='erase'||narrow())ui.group=null
 }
 const setPause=v=>{ui.paused=v;if(!v)view.pan=[0,0]}
 const PAINT=['wall','pave','plant','fence','straw','erase']
@@ -146,6 +179,7 @@ function apply(t,quiet){
 let press=null
 canvas.addEventListener('pointerdown',e=>{
   wake();if(press||e.button>0)return
+  if(ui.group&&narrow())ui.group=null
   press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,tile:null};canvas.setPointerCapture(e.pointerId)
   if(ui.tool){ui.hover=tileAt(e);if(PAINT.includes(ui.tool)){apply(ui.hover);press.tile=ui.hover}}
 })
@@ -178,11 +212,18 @@ function lift(e){
   }
 }
 canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift)
-canvas.addEventListener('contextmenu',e=>{e.preventDefault();ui.tool=ui.picked=null})
+canvas.addEventListener('contextmenu',e=>{e.preventDefault();ui.tool=ui.picked=ui.group=null})
 for(const n of ['touchstart','touchmove'])canvas.addEventListener(n,e=>e.preventDefault(),{passive:false})
 document.addEventListener('gesturestart',e=>e.preventDefault())
 canvas.addEventListener('wheel',e=>{e.preventDefault();view.zoom*=Math.exp(clamp(e.deltaY,-80,80)*.002)},{passive:false})
-$('#bar').addEventListener('click',e=>{const b=e.target.closest('button');if(b){wake();b.dataset.k==='learn'?lessons():choose(b.dataset.k)}})
+$('#bar').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return
+  wake();if(b.dataset.g){if(ui.tool&&groupOf(ui.tool)===b.dataset.g&&!ui.group)ui.tool=null;openGroup(b.dataset.g)}else b.dataset.k==='learn'?lessons():choose(b.dataset.k)
+  bar();info()
+})
+$('#tray').addEventListener('click',e=>{const b=e.target.closest('button');if(b){wake();choose(b.dataset.k);bar();info()}})
+$('#res').onclick=()=>{ui.more=!ui.more;hud()}
+$('#water').onclick=()=>{ui.map=ui.map?null:'water';if(ui.map)toast('Blue ground is wet. Each line is 10%.',3);hud()}
 $('#pause').onclick=()=>{wake();setPause(!ui.paused)}
 $('#speed').onclick=()=>{ui.speed=ui.speed>1?1:3}
 $('#zoom').onclick=()=>{view.zoom=view.zoom>1.3?.7:view.zoom>.9?1.5:1}
@@ -197,9 +238,13 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyF')$('#speed').click()
   else if(e.code==='KeyL'){if(count(g,'study'))lessons()}
   else if(e.code==='KeyZ')$('#zoom').click()
-  else if(e.code==='KeyX'){if($('#bar [data-k=erase]'))choose('erase')}
-  else if(e.code==='Escape'){if(ui.tool||ui.picked)ui.tool=ui.picked=null;else menu();e.preventDefault()}
-  else if(/^Digit[1-9]$/.test(e.code)){const b=$('#bar').children[+e.code[5]-1];if(b&&!['erase','learn'].includes(b.dataset.k))choose(b.dataset.k)}
+  else if(e.code==='KeyX'){if($('#bar [data-k=erase]')){ui.group=null;choose('erase')}}
+  else if(e.code==='Escape'){if(ui.tool||ui.picked||ui.group)ui.tool=ui.picked=ui.group=null;else menu();e.preventDefault()}
+  else if(/^Digit[1-9]$/.test(e.code)){
+    const n=+e.code[5]-1,b=(ui.group?$('#tray'):$('#bar')).children[n]
+    if(b?.dataset.g)openGroup(b.dataset.g);else if(ui.group&&b)choose(b.dataset.k)
+  }
+  else if(e.code==='KeyG')$('#water').click()
 })
 addEventListener('keyup',e=>held.delete(e.code))
 addEventListener('blur',()=>{held.clear();press=null;stick.on=false;stick.x=stick.y=0;$('#stick').hidden=true})
@@ -223,8 +268,9 @@ function open(html,on){
 }
 const close=()=>{card.close();ui.title=false;setPause(resume)}
 card.addEventListener('cancel',e=>{e.preventDefault();wake();close()})
-const HOW=`<dl><dt>Move</dt><dd>WASD, or drag anywhere</dd><dt>Dig</dt><dd>Stop. The agent scoops sand, clears buildings and cuts up wrecks beside it</dd>
-  <dt>Build</dt><dd>Pick a structure, then tap the ground. Drag for walls</dd><dt>Pause</dt><dd>Space. Plan as long as you like</dd></dl>`
+const HOW=`<dl><dt>Move</dt><dd>WASD, or drag anywhere</dd><dt>Dig</dt><dd>Stop. The rover scoops sand, clears buildings and cuts up wrecks beside it</dd>
+  <dt>Carry</dt><dd>The hold takes 40. Stop beside a depot, kiln or store to unload</dd>
+  <dt>Build</dt><dd>Pick a group, then a structure, then tap the ground. Drag for lines and roads</dd><dt>Pause</dt><dd>Space. Plan as long as you like</dd></dl>`
 function title(){
   open(`<h1>N<b>!</b>ore</h1><p>One patch of solid ground is left. The desert means no harm, and it never stops.</p>
     <p>Fire its sand into brick. Take power from its storms. Plant until the roots hold.</p>${HOW}
@@ -236,16 +282,27 @@ function menu(){
     <div class="acts"><button class="go" data-a="go">Resume</button><button data-a="sound">Sound ${muted?'off':'on'}</button><button data-a="new">Start over</button><a href="../">All experiments</a></div>`,
     a=>{if(a==='sound'){muted=!muted;store.set(PREFS,muted?'off':'on');wake();menu()}else if(a==='new')again();else close()})
 }
+const TOOL={fence:'fence',straw:'straw',carts:'pave',sifter:'sifter',moons:'moon',shifts:'fence'}
+const usable=k=>TOOL[k]&&unlocked(g).includes(TOOL[k])
+function tryOut(k){close();ui.group=null;ui.picked=null;ui.tool=TOOL[k];toast(TECHS[k].task,5)}
+function learned(k){
+  const t=TECHS[k]
+  open(`<h2>${t.name}</h2><p>${t.text}</p><p><strong>First job.</strong> ${t.task}. It earns 3 ideas.</p>
+    <div class="acts">${usable(k)?'<button class="go" data-a="try">Try it now</button>':''}<button data-a="more">Learn more</button><button data-a="go">Back to work</button></div>`,
+    a=>a==='try'?tryOut(k):a==='more'?lessons():close())
+}
 function lessons(){
-  const row=([k,t])=>{const has=g.techs.includes(k),can=g.res.ideas>=t.cost
-    return `<li><div><strong>${t.name}</strong><p>${t.text}</p></div>${has?'<span>Learned</span>':`<button data-a="${k}" ${can?'':'disabled'}>${t.cost} ideas</button>`}</li>`}
+  const row=([k,t])=>{
+    const has=g.techs.includes(k),can=g.res.ideas>=t.cost,done=g.tried.includes(k)
+    const end=!has?`<button data-a="${k}" ${can?'':'disabled'}>${t.cost} ideas</button>`:done||!usable(k)?'<span>Learned</span>':`<button class="try" data-a="try:${k}">Try it</button>`
+    return `<li><div><strong>${t.name}</strong><p>${has&&!done?`First job: ${t.task}.`:t.text}</p></div>${end}</li>`}
   open(`<h2>Learn</h2><p>${floor(g.res.ideas)} ideas. People near a Study find more, faster beside grass, trees, half-moons, fences and cisterns.</p>
     <ul class="learn">${Object.entries(TECHS).map(row).join('')}</ul><div class="acts"><button class="go" data-a="go">Back to work</button></div>`,
-    a=>{if(a==='go')return close();if(learn(g,a)){chord(392,523,659);lessons()}})
+    a=>{if(a==='go')close();else if(a.startsWith('try:'))tryOut(a.slice(4));else if(learn(g,a)){chord(392,523,659);learned(a)}})
 }
 function again(){
   open('<h2>Start over?</h2><p>The desert takes back this world, and its save is erased.</p><div class="acts"><button class="go" data-a="yes">Start over</button><button data-a="no">Keep this world</button></div>',
-    a=>{if(a==='yes'){store.del(KEY);g=create(1+floor(Math.random()*1e6));resumed=false;ui.tool=ui.picked=ui.hover=null;resume=false;view.reset();expose();close();toast('Stop beside sand to scoop it',5)}else close()})
+    a=>{if(a==='yes'){store.del(KEY);g=create(1+floor(Math.random()*1e6));resumed=false;ui.tool=ui.picked=ui.hover=ui.group=ui.map=null;seen.clear();shown=trayShown='';wetness.length=0;resume=false;view.reset();expose();close();toast('Stop beside sand to scoop it',5)}else close()})
 }
 function won(){
   chord(262,330,392,523,659)
@@ -259,7 +316,7 @@ function news(){
     else if(e.type==='goal'){toast(e.msg,5);chord(392,494,587)}
     else if(e.type==='storm'){toast(`${e.msg}. Turbines are surging.`);blip(90,48,1.6,.12,'sawtooth')}
     else if(e.type==='folk'){toast(e.msg);if(e.msg)chord(330,440,554)}
-    else if(e.type==='cistern'||e.type==='rain'){toast(e.msg,6);chord(294,370,440,587)}
+    else if(e.type==='cistern'||e.type==='rain'||e.type==='tried'||e.type==='dune'&&e.msg){toast(e.msg,6);chord(294,370,440,587)}
     else toast(e.msg)
   }
 }
