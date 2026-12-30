@@ -43,7 +43,10 @@ export const def = u => UNITS[u.k];
 export const coresOf = (s, p) => s.cores.filter(c => c.o === p);
 const solid = (s, i) => (s.tiles[i] && s.tiles[i].b) || coreAt(s, i);
 const freeLand = (s, i) => s.tiles[i] && !solid(s, i) && !unitAt(s, i);
-export const roundsToCrumble = s => s.edge <= 2 ? Infinity : s.fall - s.round;
+/** Cores needed to claim the sky. */
+export const claimNeed = s => s.players.length > 2 ? 5 : 6;
+const SIEGE = 2; // extra dice units roll at a core
+const holds = (s, p) => s.players[p].alive && coresOf(s, p).length >= claimNeed(s);
 
 /** What stands on a hex: unit first, then building, then core. */
 export function thing(s, i) {
@@ -57,8 +60,9 @@ const foe = (s, p, i) => { const x = thing(s, i); return x && x.o !== p && x.o >
 
 /** Dice a unit rolls at a hex, including the Nezumi pack bonus. */
 export function dicePool(s, u, to) {
-  if (s.players[u.p].f !== 'nez') return u.atk;
-  return u.atk + Math.min(2, s.units.filter(o => o !== u && o.p === u.p && dist(o.i, to) === 1).length);
+  const n = u.atk + (thing(s, to)?.t === 'c' ? SIEGE : 0);
+  if (s.players[u.p].f !== 'nez') return n;
+  return n + Math.min(2, s.units.filter(o => o !== u && o.p === u.p && dist(o.i, to) === 1).length);
 }
 
 /** Number a die must reach to hit. */
@@ -78,7 +82,6 @@ export function reach(s, u) {
     let b = 0; for (let k = 1; k < open.length; k++) if (out.get(open[k]).c < out.get(open[b]).c) b = k;
     const i = open.splice(b, 1)[0], c = out.get(i).c;
     for (const j of nbs(i)) {
-      if (CELLS[j].d > s.edge) continue;
       const t = s.tiles[j];
       if (!d.fly) { if (!t || solid(s, j)) continue; const o = unitAt(s, j); if (o && o.p !== u.p) continue; }
       const n = c + (d.fly ? 1 : 1 + (s.tiles[i] && t.h > s.tiles[i].h ? 1 : 0));
@@ -108,7 +111,7 @@ export function abilTargets(s, u) {
     case 'strike': return strikes(s, u);
     case 'range4': return near(4).filter(i => foe(s, u.p, i));
     case 'bridge': return near(1).filter(i => s.tiles[i] && s.tiles[i].br);
-    case 'blink': return s.act && s.act.moved ? [] : near(5).filter(i => freeLand(s, i));
+    case 'blink': return s.act && s.act.moved ? [] : near(4).filter(i => freeLand(s, i));
     case 'swap': return near(3).filter(i => unitAt(s, i));
     case 'heal': return within(u.i, 3).filter(i => { const o = unitAt(s, i); return o && o.p === u.p && (o.hp < o.max || o.shock); });
     case 'pull': return near(4).filter(i => { const o = unitAt(s, i); return o && o.p !== u.p; });
@@ -125,18 +128,18 @@ export function abilTargets(s, u) {
 const touches = (s, p, i) => nbs(i).some(j => s.tiles[j] && s.tiles[j].o === p);
 export function landCells(s, p, to, rot = 0) {
   const c = CELLS[to], a = DIRS[rot % 6], b = DIRS[(rot + 1) % 6];
-  return [to, at(c.q + a[0], c.r + a[1]), at(c.q + b[0], c.r + b[1]), at(c.q + a[0] + b[0], c.r + a[1] + b[1])].filter(i => i >= 0 && !s.tiles[i] && CELLS[i].d <= s.edge);
+  return [to, at(c.q + a[0], c.r + a[1]), at(c.q + b[0], c.r + b[1]), at(c.q + a[0] + b[0], c.r + a[1] + b[1])].filter(i => i >= 0 && !s.tiles[i]);
 }
 /** Void hexes a skyway to `to` would fill, or null. */
 export function wayCells(s, p, to) { const m = wayMap(s, p); return m.has(to) ? wayPath(m, to) : null; }
 const wayPath = (m, to) => { const out = []; for (let i = to; i >= 0; i = m.get(i).prev) out.unshift(i); return out; };
 function wayMap(s, p) {
   const m = new Map(); let front = [];
-  for (const c of CELLS) if (!s.tiles[c.i] && c.d <= s.edge && touches(s, p, c.i)) { m.set(c.i, { n: 1, prev: -1 }); front.push(c.i); }
-  for (let n = 2; n <= 4; n++) { const next = []; for (const i of front) for (const j of nbs(i)) if (!s.tiles[j] && CELLS[j].d <= s.edge && !m.has(j)) { m.set(j, { n, prev: i }); next.push(j); } front = next; }
+  for (const c of CELLS) if (!s.tiles[c.i] && touches(s, p, c.i)) { m.set(c.i, { n: 1, prev: -1 }); front.push(c.i); }
+  for (let n = 2; n <= 4; n++) { const next = []; for (const i of front) for (const j of nbs(i)) if (!s.tiles[j] && !m.has(j)) { m.set(j, { n, prev: i }); next.push(j); } front = next; }
   return m;
 }
-export const anchorCells = (s, i) => [i, ...nbs(i)].filter(j => !s.tiles[j] && CELLS[j].d <= s.edge);
+export const anchorCells = (s, i) => [i, ...nbs(i)].filter(j => !s.tiles[j]);
 
 /** Legal targets of a card, or [null] when it needs none. */
 export function targets(s, p, key) {
@@ -144,10 +147,10 @@ export function targets(s, p, key) {
   const nearMine = (n, cores) => i => mine.some(u => dist(u.i, i) <= n) || (cores && s.cores.some(k => k.o === p && dist(k.i, i) <= n));
   switch (c.tg) {
     case null: return [null];
-    case 'land': return CELLS.filter(x => !s.tiles[x.i] && x.d <= s.edge && touches(s, p, x.i)).map(x => x.i);
+    case 'land': return CELLS.filter(x => !s.tiles[x.i] && touches(s, p, x.i)).map(x => x.i);
     case 'way': return [...wayMap(s, p).keys()];
     case 'anchor': return CELLS.filter(x => {
-      const t = s.tiles[x.i]; if (x.d > s.edge || (t && (t.o !== p || t.b)) || unitAt(s, x.i) || s.cores.some(k => dist(k.i, x.i) < 3)) return false;
+      const t = s.tiles[x.i]; if ((t && (t.o !== p || t.b)) || unitAt(s, x.i) || s.cores.some(k => dist(k.i, x.i) < 3)) return false;
       return [x.i, ...nbs(x.i)].some(j => (s.tiles[j] && s.tiles[j].o === p) || touches(s, p, j));
     }).map(x => x.i);
     case 'build': return land.filter(i => s.tiles[i].o === p && !s.tiles[i].br && freeLand(s, i));
@@ -219,6 +222,7 @@ function capture(s, c, p) {
   s.players[p].caps++;
   say('capture', { id: c.id, i: c.i, p, from, cells, hp: c.hp });
   if (from >= 0 && !coresOf(s, from).length) out(s, from);
+  checkClaim(s);
 }
 function out(s, p) {
   const P = s.players[p]; if (!P.alive) return;
@@ -227,9 +231,13 @@ function out(s, p) {
   for (const t of s.tiles) if (t && t.o === p) t.o = -1;
   say('out', { p });
   const left = s.players.filter(x => x.alive);
-  if (left.length === 1 && s.win < 0) { s.win = left[0].id; say('win', { p: s.win }); }
+  if (left.length === 1) win(s, left[0].id, 'cores');
 }
-function wake(s, u) { if (!s.units.includes(u)) return; for (const c of s.cores) if (c.o < 0 && dist(c.i, u.i) === 1) capture(s, c, u.p); }
+function win(s, p, how) { if (s.win < 0) { s.win = p; s.how = how; say('win', { p, how }); } }
+/** A claim breaks the moment its owner drops below the line. */
+function checkClaim(s) { if (s.claim >= 0 && !holds(s, s.claim)) { const p = s.claim; s.claim = -1; say('claim', { p: -1, was: p }); } }
+/** The only commander with units beside a grey core, or -1. That core wakes for them when the round ends. */
+export function suitor(s, c) { let p = -1; for (const u of s.units) if (dist(u.i, c.i) === 1) { if (p >= 0 && p !== u.p) return -1; p = u.p; } return p; }
 
 function roll(s, n, req) {
   if (s.avg) return { hits: n * (7 - req) / 6, dice: [] };
@@ -241,7 +249,10 @@ function attack(s, by, from, to, n, kind = 'strike', o = {}) {
   const x = thing(s, to); if (!x) return false;
   const req = need(s, from, to), r = roll(s, n, req), dmg = r.hits * (o.mul ?? 1);
   say('strike', { from, to, need: req, dice: r.dice, hits: dmg, kind, id: o.id, mul: o.mul });
-  return hit(s, to, dmg, by);
+  const won = hit(s, to, dmg, by), u = o.id && unitById(s, o.id);
+  // Finishing something off makes a veteran, up to twice.
+  if (won && u && (u.rank || 0) < 2) { u.rank = (u.rank || 0) + 1; u.atk++; u.max++; u.hp = u.max; say('rank', { id: u.id, rank: u.rank, hp: u.hp, max: u.max }); }
+  return won;
 }
 const nearestCore = (s, p, i) => coresOf(s, p).reduce((a, c) => !a || dist(c.i, i) < dist(a.i, i) ? c : a, null);
 function raise(s, p, cells, e, o = {}) {
@@ -268,7 +279,7 @@ function playCard(s, p, card, to, rot, hot) {
   const k = card.k, c = CARDS[k], P = s.players[p];
   say('play', { p, card: { ...card }, to, hot });
   if (c.tg === 'summon') {
-    const u = spawn(s, p, c.unit, to); wake(s, u);
+    const u = spawn(s, p, c.unit, to);
     for (let n = (UNITS[c.unit].n || 1) - 1; n > 0; n--) { const j = nbs(to).find(j => freeLand(s, j)); if (j !== undefined) spawn(s, p, c.unit, j); }
     return;
   }
@@ -282,7 +293,7 @@ function playCard(s, p, card, to, rot, hot) {
       if (cells.length) raise(s, p, cells, card.e, { core: id, top: cells[0] === to });
       for (const j of [to, ...nbs(to)]) { const t = s.tiles[j]; if (t && t.o === p && !t.br) t.core = id; }
       if (s.tiles[to].br) Object.assign(s.tiles[to], { br: false, core: id }); s.tiles[to].cov = false;
-      say('core', { c: { ...s.cores[s.cores.length - 1] } }); break;
+      say('core', { c: { ...s.cores[s.cores.length - 1] } }); checkClaim(s); break;
     }
     case 'meteor': {
       say('fx', { kind: 'meteor', to });
@@ -304,7 +315,7 @@ function playCard(s, p, card, to, rot, hot) {
       for (const j of nbs(to)) { const o = unitAt(s, j); if (o && o.p !== p) { const e = pushEnd(s, to, j); if (e !== j) shove(s, o, e, 'push'); if (hot && s.units.includes(o)) shock(s, o); } }
       break;
     }
-    case 'shadow': { const u = spawn(s, p, 'assassin', to); wake(s, u); break; }
+    case 'shadow': { const u = spawn(s, p, 'assassin', to); break; }
     case 'dishonour': {
       const u = unitAt(s, to); say('fx', { kind: 'burst', to }); kill(s, u);
       for (const j of nbs(to)) if (foe(s, p, j)) attack(s, p, to, j, 3, 'blast');
@@ -348,8 +359,8 @@ function usePower(s, u, to) {
       const n = s.avg ? 2.5 : 1 + Math.floor(rnd(s) * 4); say('strike', { from: u.i, to, need: 1, dice: s.avg ? [] : [n], hits: n, kind: 'bolt', id: u.id });
       const core = coreAt(s, to); if (hit(s, to, n, p) && !core) drop(s, [to]); break;
     }
-    case 'blink': { const from = u.i; u.i = to; say('shift', { id: u.id, from, to, kind: 'warp' }); wake(s, u); break; }
-    case 'warp': { const o = unitAt(s, to), from = u.i; u.i = -1; o.i = from; u.i = to; say('shift', { id: u.id, from, to, kind: 'warp' }); say('shift', { id: o.id, from: to, to: from, kind: 'warp' }); footing(s, o); wake(s, u); break; }
+    case 'blink': { const from = u.i; u.i = to; say('shift', { id: u.id, from, to, kind: 'warp' }); break; }
+    case 'warp': { const o = unitAt(s, to), from = u.i; u.i = -1; o.i = from; u.i = to; say('shift', { id: u.id, from, to, kind: 'warp' }); say('shift', { id: o.id, from: to, to: from, kind: 'warp' }); footing(s, o); break; }
     case 'storm': say('fx', { kind: 'ring', to: u.i, big: true }); for (const o of s.units.slice()) if (o !== u && dist(o.i, u.i) <= 2 && s.units.includes(o)) attack(s, p, u.i, o.i, 2, 'arc'); break;
     case 'regen': { const o = unitAt(s, to); heal(s, o, 3); shock(s, o, false); break; }
     case 'toxic': for (const j of nbs(u.i)) { s.tox.push({ i: j, p, left: 2 }); const o = unitAt(s, j); if (o && o.p !== p) hit(s, j, 1, p); } say('tox', {}); break;
@@ -370,26 +381,13 @@ function nextToken(s) {
     s.cur = p; s.tokens++; say('token', { p, bag: s.bag.slice() }); return;
   }
 }
-export const tokensFor = (s, p) => Math.min(7, (s.players[p].f === 'nez' ? 5 : 4) + s.tiles.filter(t => t && t.o === p && t.b && t.b.k === 'spire').length);
+/** 4 tokens, 1 more for every 2 cores beyond the first, 1 per spire. */
+export const tokensFor = (s, p) => Math.min(8, (s.players[p].f === 'nez' ? 5 : 4) + Math.floor(Math.max(0, coresOf(s, p).length - 1) / 2) + s.tiles.filter(t => t && t.o === p && t.b && t.b.k === 'spire').length);
 export function income(s, p) {
   const e = { E: 0, V: 0, B: 0, F: 0 }, own = FACTIONS[s.players[p].f].en;
   for (const c of coresOf(s, p)) { if (c.great) { e[own[0]]++; e[own[1]]++; } else e[c.t]++; }
   for (const t of s.tiles) if (t && t.o === p && t.b && t.b.k === 'dynamo') e[t.t]++;
   return e;
-}
-function crumble(s) {
-  const r = s.edge; s.edge--; s.fall += 2; say('edge', { r: s.edge });
-  const gone = s.cores.filter(c => CELLS[c.i].d >= r);
-  const live = s.players.filter(p => p.alive), keep = live.filter(p => s.cores.some(c => c.o === p.id && !gone.includes(c)));
-  if (!keep.length) { // everyone would fall at once: the strongest force holds on
-    const val = p => s.units.filter(u => u.p === p.id && CELLS[u.i].d < r).reduce((a, u) => a + u.hp + u.atk, 0) + total(p) * .1 + rnd(s) * .05;
-    const best = live.slice().sort((a, b) => val(b) - val(a))[0], c = s.cores.find(c => c.i === at(0, 0));
-    if (c && c.o < 0) capture(s, c, best.id); keep.push(best);
-  }
-  s.cores = s.cores.filter(c => !gone.includes(c));
-  drop(s, CELLS.filter(c => c.d >= r && s.tiles[c.i]).map(c => c.i));
-  for (const u of s.units.slice()) if (CELLS[u.i].d >= r) kill(s, u, true);
-  for (const p of live) if (!keep.includes(p)) out(s, p.id);
 }
 function newRound(s) {
   s.cur = -1;
@@ -398,9 +396,10 @@ function newRound(s) {
     const x = s.units.filter(u => u.p !== t.o && dist(u.i, c.i) <= 3).sort((a, b) => dist(a.i, c.i) - dist(b.i, c.i) || a.hp - b.hp)[0];
     if (x) attack(s, t.o, c.i, x.i, 2, 'arc');
   }
+  if (s.round > 0) for (const c of s.cores) if (c.o < 0) { const p = suitor(s, c); if (p >= 0) capture(s, c, p); }
   s.round++; say('round', { n: s.round });
-  if (s.edge > 2 && s.round >= s.fall) crumble(s);
-  if (s.win >= 0) return;
+  if (s.claim >= 0 && holds(s, s.claim)) { win(s, s.claim, 'land'); return; }
+  const c = s.claim >= 0 ? null : s.players.filter(p => holds(s, p.id)).sort((a, b) => coresOf(s, b.id).length - coresOf(s, a.id).length)[0]; if (c) { s.claim = c.id; say('claim', { p: c.id }); }
   for (const x of s.tox) { const u = unitAt(s, x.i); if (u && u.p !== x.p) hit(s, x.i, 1, x.p); x.left--; }
   s.tox = s.tox.filter(x => x.left > 0); say('tox', {});
   for (const c of s.cores) if (c.o >= 0 && c.hp < c.max && c.hit < s.round - 1) { c.hp++; say('mend', { i: c.i, hp: c.hp }); }
@@ -450,7 +449,7 @@ export function apply(s, a) {
       const u = mine(); if (s.act && s.act.moved) bad('already moved');
       const m = reach(s, u); if (!canStand(m, a.to)) bad('cannot reach');
       begin(u); const path = pathTo(m, a.to); u.i = a.to; s.act.moved = true; s.act.n = path.length - 1;
-      say('move', { id: u.id, path }); wake(s, u);
+      say('move', { id: u.id, path });
       break;
     }
     case 'strike': { const u = mine(); if (!strikes(s, u).includes(a.to)) bad('out of range'); begin(u); attack(s, p, u.i, a.to, dicePool(s, u, a.to), 'strike', { id: u.id }); finish(u); break; }
@@ -474,7 +473,7 @@ export function apply(s, a) {
 export function newGame({ seed = 1, factions, level = 1, human = true }) {
   ev = [];
   const n = factions.length, step = 6 / n;
-  const s = { v: 1, seed: seed | 0, nid: 1, round: 0, tokens: 0, edge: R, fall: 6, cur: -1, last: -1, run: 0, act: null, win: -1, level, avg: false, tiles: CELLS.map(() => null), cores: [], units: [], bag: [], tox: [],
+  const s = { v: 2, seed: seed | 0, nid: 1, round: 0, tokens: 0, claim: -1, how: '', cur: -1, last: -1, run: 0, act: null, win: -1, level, avg: false, tiles: CELLS.map(() => null), cores: [], units: [], bag: [], tox: [],
     players: factions.map((f, id) => ({ id, f, alive: true, ai: !human || id > 0, en: { E: 0, V: 0, B: 0, F: 0 }, hand: [], deck: [], disc: [], kills: 0, caps: 0 })) };
   const turn = (i, k) => { let { q, r } = CELLS[i]; while (k-- > 0) [q, r] = [-r, q + r]; return at(q, r); };
   const T = ['E', 'V', 'B', 'F'];

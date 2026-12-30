@@ -7,25 +7,24 @@ const { CELLS, NB, dist } = S;
 /** Travel cost from every hex to the nearest prize for player p. Void costs more, so bridges score. */
 function field(s, p) {
   const D = new Float32Array(CELLS.length).fill(99), B = Array.from({ length: 90 }, () => []);
-  for (const c of s.cores) if (c.o !== p && !(CELLS[c.i].d >= s.edge && S.roundsToCrumble(s) < 3)) { const v = c.i === S.at(0, 0) ? 0 : c.o < 0 ? 1 : 2; if (v < D[c.i]) { D[c.i] = v; B[v].push(c.i); } }
+  for (const c of s.cores) if (c.o !== p) { const v = c.i === S.at(0, 0) ? 0 : c.o < 0 ? 1 : 2; if (v < D[c.i]) { D[c.i] = v; B[v].push(c.i); } }
   for (let v = 0; v < 84; v++) for (const i of B[v]) { if (D[i] < v) continue;
-    for (const j of NB[i]) { if (j < 0 || CELLS[j].d > s.edge) continue; const n = v + (s.tiles[j] ? 2 : 5); if (n < D[j]) { D[j] = n; B[n].push(j); } } }
+    for (const j of NB[i]) { if (j < 0) continue; const n = v + (s.tiles[j] ? 2 : 5); if (n < D[j]) { D[j] = n; B[n].push(j); } } }
   return D;
 }
 function worth(u) { const d = UNITS[u.k]; return (d.cmd ? 2 : 0) + u.max * .9 + u.atk * 1.7 + (d.rng - 1) * .7 + d.mv * .3 + (d.fly ? 1.2 : 0) + d.def * 1.5; }
 
 function side(s, p) {
   const P = s.players[p]; if (!P.alive) return -60;
-  let v = 0; const soon = S.roundsToCrumble(s), D = field(s, p);
-  const life = d => { const falls = soon + (s.edge - d) * 2; return Math.min(1, falls / 7); }; // rounds until that ring drops
+  let v = 0; const D = field(s, p);
   let cores = 0;
-  for (const c of s.cores) if (c.o === p) { const L = CELLS[c.i].d <= 2 ? 1.25 : life(CELLS[c.i].d); cores++; v += L * (6 + (c.great ? 5 : 0) + 13 * c.hp / c.max); if (c.hp < 3) v -= 2 * L; }
-  if (cores === 1) v -= 7;
+  for (const c of s.cores) if (c.o === p) { const L = c.great ? 1.15 : 1; cores++; v += L * (6 + (c.great ? 5 : 0) + (s.claim === p ? 20 : 13) * c.hp / c.max); if (c.hp < 3) v -= 2 * L; }
+  if (cores === 1) v -= 7; if (s.claim === p) v += 16; else v += 8 * Math.min(1, cores / S.claimNeed(s)) ** 3;
+  for (const c of s.cores) if (c.o < 0) { let mine = false, theirs = false; for (const u of s.units) if (dist(u.i, c.i) === 1) u.p === p ? mine = true : theirs = true; if (mine) v += theirs ? 2 : c.great ? 13 : 9; }
   let atHeart = 0;
   for (const u of s.units) if (u.p === p) {
     const w = worth(u), d = CELLS[u.i].d; let x = w * (.4 + .6 * u.hp / u.max);
     if (u.shock) x -= 2.2; if (u.ready) x += .3;
-    if (d >= s.edge && soon <= 1) x *= .3; else if (d >= s.edge && soon <= 2) x *= .85;
     const go = UNITS[u.k].fly ? CELLS.reduce((m, c) => D[c.i] <= 2 ? Math.min(m, dist(c.i, u.i) * 2) : m, 40) : D[u.i];
     x += 4.5 * Math.pow(.88, go);
     if (d <= 2) atHeart++;
@@ -36,7 +35,7 @@ function side(s, p) {
   }
   v += Math.min(3, atHeart) * .5;
   let land = 0;
-  for (const c of CELLS) { const t = s.tiles[c.i]; if (!t || t.o !== p) continue; const L = life(c.d); land += L * (t.br ? .05 : .16); if (t.b) v += L * (t.b.k === 'dynamo' ? 3.4 : t.b.k === 'spire' ? 6 : 2.6) * (.4 + .6 * t.b.hp / 3); }
+  for (const c of CELLS) { const t = s.tiles[c.i]; if (!t || t.o !== p) continue; land += t.br ? .05 : .16; if (t.b) v += (t.b.k === 'dynamo' ? 3.4 : t.b.k === 'spire' ? 6 : 2.6) * (.4 + .6 * t.b.hp / 3); }
   v += Math.min(4, land);
   const e = P.en, own = FACTIONS[P.f].en; for (const k in e) v += Math.min(4, e[k]) * (own.includes(k) ? .6 : .45);
   for (const c of P.hand) v += c.cmd ? 1.5 : .85;

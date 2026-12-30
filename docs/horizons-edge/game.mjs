@@ -15,7 +15,7 @@ const pip = e => `<i style="background:${ENERGY[e].color};display:inline-block;w
 
 // ---- match flow -----------------------------------------------------------
 function start(state) {
-  gen++; s = state; busy = false; U = { mode: null }; $('#ui').innerHTML = ''; $('#hud').hidden = $('#dice').hidden = false; view.clear(); view.edge = s.edge; view.sync(s); view.lift = innerWidth < 821 ? .07 : .08; bag = s.bag.slice(); cur = s.cur;
+  gen++; s = state; busy = false; U = { mode: null }; $('#ui').innerHTML = ''; $('#hud').hidden = $('#dice').hidden = false; view.clear(); view.sync(s); view.lift = innerWidth < 821 ? .07 : .08; bag = s.bag.slice(); cur = s.cur;
   const home = S.coresOf(s, 0)[0]; Object.assign(view.goal, { yaw: Math.PI / 2, pitch: .95, dist: innerWidth < innerHeight ? 36 : 32 }); if (home) { view.focus(home.i); view.goal.x *= .72; view.goal.z *= .72; }
   render(); if (s.round === 1 && s.tokens === 1) banner('Round 1', 'Each token drawn from the bag buys one action'); if (s.act && s.cur === 0) U = { mode: 'unit', u: s.act.u }; render(); next(gen);
 }
@@ -57,8 +57,8 @@ let dt;
 function hud(e) {
   switch (e.t) {
     case 'token': { bag = e.bag; cur = e.p; const d = $('#drawn'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); A.play(e.p === 0 ? 'mine' : 'theirs'); renderTop(); return view.wait(e.p === 0 ? .1 : .3); }
-    case 'round': bag = []; banner('Round ' + e.n, s.edge > 2 && s.fall - e.n === 1 ? 'The outer ring falls next round' : ''); return view.wait(.7);
-    case 'edge': banner('The horizon closes', 'The outer ring falls into the storm'); return null;
+    case 'round': bag = []; banner('Round ' + e.n, ''); return view.wait(.7);
+    case 'claim': if (e.p < 0) { banner('Claim broken', e.was === 0 ? 'You dropped below the line' : `${fac(e.was).name} must start again`); return view.wait(.5); } banner(e.p === 0 ? 'You claim the sky' : `${fac(e.p).name} claims the sky`, e.p === 0 ? 'Hold your cores until the next round to win' : 'Take a core from them this round or lose', 2600); renderTop(); return view.wait(.9);
     case 'play': if (e.p !== 0) { const el = $('#show'); el.innerHTML = cardHTML(e.card, e.p); el.classList.add('on'); $('#banner').classList.remove('on'); A.play('card'); return view.wait(1).then(() => { el.classList.remove('on'); }); } A.play('card'); learn('card'); if (e.card.k === 'skyway' || s.round > 1) learn('burn'); return null;
     case 'burn': A.play('burn'); if (e.p === 0) renderSide(); return null;
     case 'bag': for (let n = 0; n < e.n; n++) bag.push(e.p); renderTop(); return null;
@@ -68,7 +68,7 @@ function hud(e) {
       d.innerHTML = e.dice.map(n => `<i class="${n >= e.need ? 'hit' : ''}">${n}</i>`).join('') + `<span>${bolt ? 'damage' : 'hits on ' + e.need + '+' + (e.mul === 2 ? ', doubled' : e.mul === 0 ? ', luck fails' : '')}</span>`;
       d.classList.remove('roll'); void d.offsetWidth; d.classList.add('on', 'roll'); clearTimeout(dt); dt = setTimeout(() => d.classList.remove('on'), 1500 / view.speed); return view.wait(.5);
     }
-    case 'capture': if (e.from >= 0) banner(e.p === 0 ? 'Core captured' : e.from === 0 ? 'You lost a core' : `${fac(e.p).name} takes a core`, 'The island and its buildings change hands'); else if (e.p === 0) { floatText(e.i, 'Core awake', '#fff3c4'); if (s.round > 1) learn('wake'); } renderFolk(); return null;
+    case 'capture': if (e.from >= 0) banner(e.p === 0 ? 'Core captured' : e.from === 0 ? 'You lost a core' : `${fac(e.p).name} takes a core`, 'The island and its buildings change hands'); else if (e.p === 0) { floatText(e.i, 'Core wakes', '#fff3c4'); if (s.round > 1) learn('wake'); } renderFolk(); return null;
     case 'out': if (e.p !== 0) banner(`${fac(e.p).name} is finished`, 'No cores left'); return null;
   }
   return null;
@@ -83,11 +83,12 @@ function cardHTML(c, p, cls = '', tag = 'div', extra = '') {
   return `<${tag} class="card ${cls}" style="--c:${own ? fac(p).color : '#8d83b3'}" ${extra}><img alt="" src="${artOf(c)}"><span class="cost">${C.cost}</span><span class="fuel">${`<i style="background:${ENERGY[c.e].color}"></i>`.repeat(S.burnValue(c))}</span><span class="nm">${C.name}</span></${tag}>`;
 }
 function renderTop() {
-  const left = s.fall - s.round, r = $('#round'); r.innerHTML = `<b>Round ${s.round}</b><span>${s.edge <= 2 ? 'The centre holds' : left === 1 ? 'Ring falls next round' : `Ring falls in ${left}`}</span>`; r.classList.toggle('near', s.edge > 2 && left <= 1);
+  const r = $('#round'), k = s.claim; r.innerHTML = `<b>Round ${s.round}</b><span>${k === 0 ? 'Hold on to win' : k > 0 ? 'Break their claim' : `${tally(0)}`}</span>`; r.classList.toggle('near', k >= 0);
   const d = $('#drawn'), c = cur >= 0 ? fac(cur) : null; d.style.background = c ? c.color : ''; d.innerHTML = c ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="#1d1330"><path d="${cur === 0 ? 'M12 3l2.6 5.9 6.4.6-4.8 4.3 1.4 6.3L12 16.8 6.4 20.1l1.4-6.3L3 9.5l6.4-.6z' : 'M12 4l8 14H4z'}"/></svg>` : '';
   $('#left').innerHTML = bag.length ? bag.slice().sort().map(p => `<i style="background:${fac(p).color}"></i>`).join('') : '<em>Last token</em>';
 }
-function renderFolk() { $('#folk').innerHTML = s.players.slice(1).map(p => `<div class="foe solid ${cur === p.id ? 'act' : ''} ${p.alive ? '' : 'gone'}" style="--c:${fac(p.id).color}"><b>${fac(p.id).name}</b><span>${S.coresOf(s, p.id).length} core${S.coresOf(s, p.id).length === 1 ? '' : 's'}, ${s.units.filter(u => u.p === p.id).length} units, ${S.total(p)} energy</span></div>`).join(''); }
+const tally = p => { const n = S.coresOf(s, p).length, k = S.claimNeed(s); return n > k ? `${n} cores` : `${n} of ${k} cores`; };
+function renderFolk() { $('#folk').innerHTML = s.players.slice(1).map(p => `<div class="foe solid ${cur === p.id ? 'act' : ''} ${p.alive ? '' : 'gone'}" style="--c:${fac(p.id).color}"><b>${fac(p.id).name}</b><span>${s.claim === p.id ? 'Claiming, ' : ''}${tally(p.id)}, ${s.units.filter(u => u.p === p.id).length} units, ${S.total(p)} energy</span></div>`).join(''); }
 function renderSide() {
   const inc = S.income(s, 0); $('#energy').innerHTML = ['E', 'V', 'B', 'F'].map(e => `<div class="en ${P().en[e] ? '' : 'zero'}" style="--c:${ENERGY[e].color}" title="${ENERGY[e].name}: ${inc[e]} next round" aria-label="${ENERGY[e].name} ${P().en[e]}"><i></i>${P().en[e]}</div>`).join('');
   const m = $('#main'); m.disabled = !mine(); m.textContent = !mine() ? (cur === 0 ? 'Acting' : 'Rivals act') : s.act ? 'End activation' : U.mode ? 'Cancel' : 'Regroup'; m.classList.toggle('go', mine() && !(U.mode && !s.act)); m.title = 'Space';
@@ -107,11 +108,11 @@ function describe(i) { // text for a hex under the pointer
   const x = S.thing(s, i), t = s.tiles[i], u = S.unitAt(s, i), c = S.coreAt(s, i);
   if (u) return unitInfo(u);
   if (x) return `<h3>${x.name}</h3><div class="stats"><span>${fac(x.o)?.name || ''}</span><span>Health <b>${x.hp}</b> of ${x.max}</span></div><p>${x.t === 'c' ? 'Break it and it joins you, island and all.' : CARDS[t.b.k].d}</p>`;
-  if (c) return `<h3>${c.great ? 'Great core' : 'Dormant core'}</h3><p>Stop a unit beside it to wake it for yourself. Gives ${c.great ? 'both your energies' : '1 ' + ENERGY[c.t].name} each round.</p>`;
+  if (c) return `<h3>${c.great ? 'Great core' : 'Dormant core'}</h3><p>Keep a unit beside it until the round ends to wake it for yourself. A rival beside it blocks you. Gives ${c.great ? 'both your energies' : '1 ' + ENERGY[c.t].name} each round.</p>`;
   if (t) return `<h3>${t.br ? 'Skyway' : TERRAIN[t.t]}</h3><p>${t.br ? 'Anyone can cross. Fragile.' : `${t.cov ? 'Cover: units here are harder to hit. ' : ''}${t.h ? 'High ground: easier to hit units below. ' : ''}A dynamo here makes ${ENERGY[t.t].name}.`}</p>`;
   return '';
 }
-function unitInfo(u) { const d = S.def(u), a = d.ab, tr = u.k === 'ratling' ? '' : a ? `<p><b>${a.name}</b> ${pip(a.e).repeat(a.c)} ${a.d}</p>` : ''; return `<h3>${d.name}</h3><div class="stats"><span>Health <b>${u.hp}</b>/${u.max}</span><span>Dice <b>${u.atk}</b></span><span>Range <b>${d.rng}</b></span><span>Move <b>${d.mv}</b></span>${d.def ? `<span>Armour <b>${d.def}</b></span>` : ''}${d.fly ? '<span><b>Flies</b></span>' : ''}</div>${tr}${u.shock ? '<p class="odds">Shocked. Its owner must spend a token to clear it.</p>' : ''}`; }
+function unitInfo(u) { const d = S.def(u), a = d.ab, tr = u.k === 'ratling' ? '' : a ? `<p><b>${a.name}</b> ${pip(a.e).repeat(a.c)} ${a.d}</p>` : ''; return `<h3>${d.name}${' ★'.repeat(u.rank || 0)}</h3><div class="stats"><span>Health <b>${u.hp}</b>/${u.max}</span><span>Dice <b>${u.atk}</b></span><span>Range <b>${d.rng}</b></span><span>Move <b>${d.mv}</b></span>${d.def ? `<span>Armour <b>${d.def}</b></span>` : ''}${d.fly ? '<span><b>Flies</b></span>' : ''}</div>${tr}${u.shock ? '<p class="odds">Shocked. Its owner must spend a token to clear it.</p>' : ''}`; }
 
 function renderInfo() {
   const el = $('#info'); let h = '', acts = [];
@@ -165,7 +166,7 @@ function lights() {
     const u = unit(); view.select(U.u); U.plan = new Map();
     if (u.ready && !u.shock) {
       const spots = [u.i]; if (!s.act?.moved) { const m = U.reach = S.reach(s, u); for (const i of m.keys()) if (S.canStand(m, i)) { spots.push(i); L.push({ i, c: i === arm ? '#fff4cf' : '#cfd9ff', fill: 1 }); } }
-      const val = (i, t) => { const T = s.tiles[i]; return (T?.cov ? 2 : 0) + (T ? T.h : 0) + Math.min(S.dist(i, t), 3) * .8 - (i === u.i ? 0 : U.reach.get(i).c * .3) - (T?.br ? 1 : 0) - (S.CELLS[i].d >= s.edge ? 2 : 0) + (i === u.i ? .5 : 0); };
+      const val = (i, t) => { const T = s.tiles[i]; return (T?.cov ? 2 : 0) + (T ? T.h : 0) + Math.min(S.dist(i, t), 3) * .8 - (i === u.i ? 0 : U.reach.get(i).c * .3) - (T?.br ? 1 : 0) + (i === u.i ? .5 : 0); };
       for (const i of spots) for (const t of S.strikes(s, u, i)) { const o = U.plan.get(t); if (o === undefined || val(i, t) > val(o, t)) U.plan.set(t, i); }
       for (const t of U.plan.keys()) L.push({ i: t, c: t === arm ? '#fff4cf' : '#ff7a6b' });
     }
@@ -222,19 +223,19 @@ const TIPS = [
   ['move', () => mine() && U.mode === 'unit', 'Lit hexes are in reach. Red marks something you can strike. Head for the gap that faces the centre.'],
   ['card', () => mine() && !U.mode && s.tokens > 1, 'Now try a card. Skyway bridges the void to the next island. Every card also burns for the coloured energy at its corner.'],
   ['burn', () => mine() && U.mode === 'card' && !paid(), 'You are short. Tap other cards to burn them, and the targets light up once you can pay. Your hand refills to 5 each round.'],
-  ['wake', () => mine() && !U.mode && s.round >= 2, 'Grey cores belong to nobody. Stop a unit beside one to wake it. You deploy units near cores, so forward cores win matches.'],
-  ['edge', () => mine() && !U.mode && s.edge > 2 && s.fall - s.round <= 2, 'The outer ring falls soon, then another every second round. Your home will go too. Move toward the centre, which never falls.'],
+  ['wake', () => mine() && !U.mode && s.round >= 2, 'Grey cores belong to nobody. Keep a unit beside one until the round ends and it wakes for you. You deploy units near cores, and every 2 more cores add a token to the bag.'],
+  ['claim', () => mine() && !U.mode && (s.claim >= 0 || s.round >= 4), 'Start a round with enough cores and you claim the sky. Keep them for the full round and you win. Rivals can too, so watch the counts at the top.'],
 ];
 let seen = load('coach') || [], tip = null;
 function learn(k) { if (!seen.includes(k)) { seen.push(k); store('coach', seen); } if (tip?.[0] === k) { tip = null; $('#coach').hidden = true; } }
 function coach() { const el = $('#coach'); if (tip && !tip[1]()) { if (tip[0] === 'unit' || tip[0] === 'move' || tip[0] === 'burn') { seen.push(tip[0]); store('coach', seen); tip = null; } } if (!tip) { tip = TIPS.find(t => !seen.includes(t[0]) && t[1]()) || null; } if (el.hidden = !tip || !tip[1]()) return; el.innerHTML = '<span></span><button>Got it</button>'; el.firstChild.textContent = tip[2]; el.lastChild.onclick = e => { e.stopPropagation(); seen.push(tip[0]); store('coach', seen); tip = null; coach(); }; }
 
 // ---- screens --------------------------------------------------------------
-const HOW = `<h3>Tokens</h3><p>Everyone's tokens go in one bag. When yours is drawn, take one action: play a card, activate a unit, or regroup to draw a card. The bag refills when it is empty.</p>
+const HOW = `<h3>Tokens</h3><p>Everyone's tokens go in one bag. When yours is drawn, take one action: play a card, activate a unit, or regroup to draw a card. The bag refills when it is empty. You put in 4 tokens, plus 1 for every 2 cores beyond your first.</p>
 <h3>Energy</h3><p>Cores and dynamos make energy each round. Burn any card, at any time in your action, for the colour at its corner. Cards take any mix. Paying part of the cost in the surge colour adds the surge effect. Unit powers need their own colour.</p>
-<h3>Fighting</h3><p>A unit moves, then strikes or uses its power, once a round. Each die that shows 4 or more does 1 damage. Armour and cover each make that 1 harder, high ground 1 easier. Shocked units cannot act until you spend a token on them.</p>
-<h3>Land</h3><p>Units deploy within 2 hexes of your cores. Stop beside a grey core to wake it. Break an enemy core to take it with its whole island. A unit left over the void falls unless it can fly. A fallen commander returns to hand.</p>
-<h3>The horizon</h3><p>From round 6 the outermost ring falls every second round, cores included. Only the centre is safe. The last commander holding a core wins.</p>`;
+<h3>Fighting</h3><p>A unit moves, then strikes or uses its power, once a round. Each die that shows 4 or more does 1 damage. Armour and cover each make that 1 harder, high ground 1 easier. Units roll 2 extra dice against cores. A unit that destroys something or takes a core by striking becomes a veteran, up to twice: 1 more die, 1 more health, and all wounds healed. Shocked units cannot act until you spend a token on them.</p>
+<h3>Land</h3><p>Units deploy within 2 hexes of your cores. A grey core wakes for whoever has the only units beside it when the round ends. Break an enemy core to take it with its whole island. A unit left over the void falls unless it can fly. A fallen commander returns to hand.</p>
+<h3>Winning</h3><p>Start a round holding 6 cores (5 with two rivals) and you claim the sky. Still hold them when the next round starts and you win. Cores you found with a Horizon Anchor count. Drop below the line at any moment and the claim breaks. You also win by being the last commander with a core.</p>`;
 function overlay(html, cls = 'menu') { $('#ui').innerHTML = `<div class="screen ${cls}"><div class="panel">${html}</div></div>`; return $('#ui'); }
 function menu() {
   const u = overlay(`<h2>Paused</h2><div class="row"><button class="btn go" data-m="back">Resume</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="snd">Sound: ${A.audio.on ? 'on' : 'off'}</button><button class="btn" data-m="fast">Rivals: ${prefs.fast ? 'fast' : 'normal'}</button><button class="btn" data-m="quit">Leave match</button></div><p>Your match is saved after every action.</p><p><b>${fac(0).name}.</b> ${fac(0).trait}</p>`);
@@ -242,13 +243,13 @@ function menu() {
 }
 function finish() {
   const won = s.win === 0; busy = false; U = { mode: null }; store('save', null); view.sync(s); render(); A.play(won ? 'win' : 'lose'); banner(''); $('#banner').classList.remove('on'); view.goal.dist = 40; const g = gen;
-  setTimeout(() => { if (g !== gen) return; const u = overlay(`<h2 class="big">${won ? 'The horizon is yours' : 'Lost to the horizon'}</h2><p>${won ? 'Yours is the last core burning.' : s.win > 0 ? `${fac(s.win).name} holds what is left of the sky.` : 'Your last core is gone.'}</p><table><tr><th>Commander</th><th>Units destroyed</th><th>Cores taken</th></tr>${s.players.map(p => `<tr><td style="color:${fac(p.id).color}">${fac(p.id).name}</td><td>${p.kills}</td><td>${p.caps}</td></tr>`).join('')}</table><p>${s.round} rounds.</p><div class="row"><button class="btn go" data-m="again">Play again</button><button class="btn" data-m="title">Change faction</button></div>`, ''); u.onclick = e => { const m = e.target.dataset.m; if (m === 'again') begin(); if (m === 'title') title(); }; }, 1500);
+  setTimeout(() => { if (g !== gen) return; const u = overlay(`<h2 class="big">${won ? 'The sky is yours' : 'The sky is lost'}</h2><p>${won ? (s.how === 'land' ? 'You held your claim for a full round.' : 'Yours is the last core burning.') : s.win > 0 ? `${fac(s.win).name} ${s.how === 'land' ? 'held its claim for a full round.' : 'took every core.'}` : 'Your last core is gone.'}</p><table><tr><th>Commander</th><th>Units destroyed</th><th>Cores taken</th></tr>${s.players.map(p => `<tr><td style="color:${fac(p.id).color}">${fac(p.id).name}</td><td>${p.kills}</td><td>${p.caps}</td></tr>`).join('')}</table><p>${s.round} rounds.</p><div class="row"><button class="btn go" data-m="again">Play again</button><button class="btn" data-m="title">Change faction</button></div>`, ''); u.onclick = e => { const m = e.target.dataset.m; if (m === 'again') begin(); if (m === 'title') title(); }; }, 1500);
 }
 let demo = 0;
 function title() {
-  gen++; s = null; $('#hud').hidden = $('#dice').hidden = true; $('#banner').classList.remove('on'); const d = S.newGame({ seed: 20 + demo++, factions: ['ver', 'nez', 'imp'], human: false }); view.clear(); view.edge = 8; view.sync(d); view.mark([]); view.select(null); view.preview(null); view.lift = 0;
-  Object.assign(view.goal, { x: 0, z: 0, pitch: .62, dist: innerWidth < innerHeight ? 44 : 33 }); const save = load('save');
-  const u = $('#ui'); u.innerHTML = `<div class="screen" id="title"><div class="in"><h1>Horizon's Edge</h1><p class="lead">Raise islands, bridge the void and take your rivals' cores before the horizon closes in.</p>
+  gen++; s = null; $('#hud').hidden = $('#dice').hidden = true; $('#banner').classList.remove('on'); const d = S.newGame({ seed: 20 + demo++, factions: ['ver', 'nez', 'imp'], human: false }); view.clear(); view.sync(d); view.mark([]); view.select(null); view.preview(null); view.lift = 0;
+  Object.assign(view.goal, { x: 0, z: 0, pitch: .62, dist: innerWidth < innerHeight ? 44 : 33 }); let save = load('save'); if (save && save.v !== 2) { store('save', null); save = null; } // older rules
+  const u = $('#ui'); u.innerHTML = `<div class="screen" id="title"><div class="in"><h1>Horizon's Edge</h1><p class="lead">Raise islands, bridge the void and win the sky one core at a time.</p>
     <div id="facs">${Object.entries(FACTIONS).map(([k, f]) => `<button data-f="${k}" style="--c:${f.color}"><img alt="" src="${art[f.cmd]}"><span>${f.name}</span></button>`).join('')}</div><p id="fline"></p>
     <div class="opts"><div role="group" aria-label="Rivals"><button data-r="1">1 rival</button><button data-r="2">2 rivals</button></div><div role="group" aria-label="Difficulty"><button data-l="0">Calm</button><button data-l="1">Steady</button><button data-l="2">Sharp</button></div></div>
     <div class="row">${save ? '<button class="btn go" data-m="resume">Resume match</button><button class="btn" data-m="go">New match</button>' : '<button class="btn go" data-m="go">Start match</button>'}<button class="btn" data-m="how">How to play</button></div><p><a href="../">All experiments</a></p></div></div>`;

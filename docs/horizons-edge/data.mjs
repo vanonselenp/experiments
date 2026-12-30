@@ -13,7 +13,7 @@ export const FACTIONS = {
     trait: 'Drill: regrouping also gives 1 Voltage.' },
   nez: { name: 'Nezumi Clans', color: '#e2492f', dark: '#6d1a12', en: ['B', 'F'], cmd: 'daimyo', units: ['clanrat', 'samurai', 'brood'], sig: ['shadow', 'dishonour'],
     line: 'A cheap, fast swarm that gnaws through bridges and never fears a loss.',
-    trait: 'Swarm: 5 tokens a round, not 4. 1 extra die per other friend beside the target, up to 2.' },
+    trait: 'Swarm: 1 more token every round. 1 extra die per other friend beside the target, up to 2.' },
   cho: { name: 'Choir of the Unmade', color: '#a45cf2', dark: '#3f1a73', en: ['F', 'E'], cmd: 'hierophant', units: ['acolyte', 'rift', 'idol'], sig: ['voidrift', 'drain'],
     line: 'Fragile cultists who swap places, open holes and let the void do the killing.',
     trait: 'Unmaking: gain 1 Flux whenever one of your units dies.' },
@@ -30,21 +30,21 @@ export const UNITS = {
   frigate: { name: 'Sky Frigate', cost: 5, hp: 4, atk: 3, rng: 3, mv: 3, def: 1, fly: 1, ab: { id: 'chain', name: 'Chain Lightning', e: 'V', c: 2, tg: 'strike', d: 'Strike, then arc to 2 more enemies, each within 2 hexes of the last.' } },
 
   daimyo: { name: 'Daimyo Blackfang', cost: 3, hp: 6, atk: 3, rng: 1, mv: 3, def: 1, cmd: 1, ab: { id: 'drum', name: 'War Drum', e: 'B', c: 1, tg: 'self', d: 'Adjacent friends are ready to act again and shake off shock.' } },
-  clanrat: { name: 'Clanrats', cost: 2, hp: 2, atk: 2, rng: 1, mv: 3, def: 0, n: 2, ab: { id: 'gnaw', name: 'Gnaw Through', e: 'F', c: 1, tg: 'bridge', d: 'Drop an adjacent skyway hex and anyone standing on it.' } },
+  clanrat: { name: 'Clanrats', cost: 2, hp: 3, atk: 2, rng: 1, mv: 3, def: 0, n: 2, ab: { id: 'gnaw', name: 'Gnaw Through', e: 'F', c: 1, tg: 'bridge', d: 'Drop an adjacent skyway hex and anyone standing on it.' } },
   samurai: { name: 'Blade-Tail Samurai', cost: 2, hp: 4, atk: 3, rng: 1, mv: 4, def: 0, ab: { id: 'lucky', name: 'Lucky Strike', e: 'F', c: 1, tg: 'strike', d: 'Two times in three the strike does double damage. Otherwise it misses.' } },
   brood: { name: 'Broodmother', cost: 3, hp: 6, atk: 2, rng: 1, mv: 2, def: 0, ab: { id: 'litter', name: 'Litter', e: 'B', c: 1, tg: 'self', d: 'Birth 2 ratlings beside her.' } },
   assassin: { name: 'Shadow Assassin', cost: 3, hp: 3, atk: 3, rng: 1, mv: 3, def: 0, ab: { id: 'lucky', name: 'Lucky Strike', e: 'F', c: 1, tg: 'strike', d: 'Two times in three the strike does double damage. Otherwise it misses.' } },
   ratling: { name: 'Ratling', cost: 1, hp: 1, atk: 1, rng: 1, mv: 3, def: 0 },
 
   hierophant: { name: 'The Hierophant', cost: 4, hp: 4, atk: 2, rng: 3, mv: 3, def: 0, cmd: 1, ab: { id: 'bolt', name: 'Chaos Bolt', e: 'F', c: 2, tg: 'range4', d: 'Deal 1 to 4 damage within 4 hexes. If it kills, the ground falls too.' } },
-  acolyte: { name: 'Choir Acolyte', cost: 2, hp: 2, atk: 2, rng: 2, mv: 3, def: 0, ab: { id: 'blink', name: 'Blink', e: 'E', c: 1, tg: 'blink', step: 1, d: 'Instead of moving, teleport up to 5 hexes. May still strike.' } },
+  acolyte: { name: 'Choir Acolyte', cost: 2, hp: 2, atk: 2, rng: 2, mv: 3, def: 0, ab: { id: 'blink', name: 'Blink', e: 'E', c: 1, tg: 'blink', step: 1, d: 'Instead of moving, teleport up to 4 hexes. May still strike.' } },
   rift: { name: 'Riftwalker', cost: 4, hp: 3, atk: 3, rng: 1, mv: 3, def: 0, fly: 1, ab: { id: 'warp', name: 'Reality Warp', e: 'F', c: 3, tg: 'swap', d: 'Swap places with any unit within 3 hexes, even over the void.' } },
   idol: { name: 'Storm Idol', cost: 4, hp: 5, atk: 3, rng: 3, mv: 1, def: 1, ab: { id: 'storm', name: 'Chaos Storm', e: 'F', c: 2, tg: 'self', d: 'Roll 2 dice at every other unit within 2 hexes, friend or foe.' } },
 
   grafter: { name: 'Chief Grafter', cost: 4, hp: 6, atk: 3, rng: 2, mv: 3, def: 1, cmd: 1, ab: { id: 'regen', name: 'Regenerate', e: 'B', c: 1, tg: 'heal', d: 'Heal a friend within 3 hexes by 3 and clear its shock.' } },
   spore: { name: 'Sporeling', cost: 2, hp: 4, atk: 3, rng: 1, mv: 4, def: 0, ab: { id: 'toxic', name: 'Toxic Cloud', e: 'B', c: 1, tg: 'self', d: 'Adjacent hexes turn toxic: 1 damage to enemies now and for 2 rounds.' } },
   thornback: { name: 'Thornback', cost: 3, hp: 6, atk: 3, rng: 1, mv: 3, def: 1, ab: { id: 'grow', name: 'Rapid Growth', e: 'B', c: 1, tg: 'self', d: 'Gain 1 die, 1 health and 1 maximum health for good, up to 3 times.' } },
-  golem: { name: 'Magnet Golem', cost: 4, hp: 6, atk: 4, rng: 1, mv: 2, def: 0, ab: { id: 'pull', name: 'Magnetic Pull', e: 'V', c: 1, tg: 'pull', d: 'Drag an enemy within 4 hexes up to 3 closer. Over void, it falls. If it ends adjacent, strike it.' } },
+  golem: { name: 'Magnet Golem', cost: 3, hp: 6, atk: 4, rng: 1, mv: 2, def: 0, ab: { id: 'pull', name: 'Magnetic Pull', e: 'V', c: 1, tg: 'pull', d: 'Drag an enemy within 4 hexes up to 3 closer. Over void, it falls. If it ends adjacent, strike it.' } },
 };
 
 // surge = [type, amount]: bonus when that much of the cost is paid in that type.

@@ -2,7 +2,7 @@
 import * as T from './three-0.180.0/three.module.min.js';
 import * as M from './models.mjs';
 import { FACTIONS, UNITS, CARDS, ENERGY } from './data.mjs';
-import { CELLS, DIRS, NB, R, at, thing, unitAt, coreAt } from './sim.mjs';
+import { CELLS, DIRS, NB, at, thing, unitAt, coreAt } from './sim.mjs';
 
 const PI = Math.PI, S3 = Math.sqrt(3), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const X = i => S3 * (CELLS[i].q + CELLS[i].r / 2), Z = i => 1.5 * CELLS[i].r;
@@ -32,9 +32,6 @@ export class View {
     const N = 420, cl = this.clouds = new T.InstancedMesh(hex, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, emissive: '#8f5f70', emissiveIntensity: .35 }), N), col = new T.Color(); cl.frustumCulled = false; this.cd = [];
     for (let i = 0; i < N; i++) { if (i % 10 === 0) this.ck = { x: (rnd() - .5) * 120, z: (rnd() - .5) * 120, y: -9 - rnd() * 13, v: .15 + rnd() * .3 }; const k = this.ck, a = rnd() * 6.28, q = rnd() * 6.5, r = 2.6 * (1 - q / 9) * (.6 + rnd() * .7); this.cd.push({ k, x: Math.cos(a) * q, z: Math.sin(a) * q, y: (rnd() - .5) * .8, r, h: .5 + rnd() * 1.1 }); cl.setColorAt(i, col.set(['#ffe9d8', '#ffd3c4', '#f3c2c6', '#fff6ea'][i % 4])); }
     this.scene.add(cl);
-    // Stormwall: everything beyond the edge.
-    const far = []; for (let q = -R - 4; q <= R + 4; q++) for (let r = -R - 4; r <= R + 4; r++) { const d = (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2; if (d > 2 && d <= R + 4) far.push({ x: S3 * (q + r / 2), z: 1.5 * r, d, p: rnd() * 6.28, h: rnd() }); }
-    this.far = far; const st = this.storm = new T.InstancedMesh(hex, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, transparent: true, opacity: .8 }), far.length); st.frustumCulled = false; far.forEach((f, i) => st.setColorAt(i, col.set(['#4b3a63', '#5c4470', '#3c3156'][i % 3]))); this.scene.add(st);
     // Highlights.
     const ring = new T.RingGeometry(.8, .95, 6, 1, PI / 2), disc = new T.CircleGeometry(.8, 6, PI / 2); ring.rotateX(-PI / 2); disc.rotateX(-PI / 2);
     this.hRing = new T.InstancedMesh(ring, flat({ opacity: .95 }), 260); this.hFill = new T.InstancedMesh(disc, flat({ opacity: .32 }), 260); for (const m of [this.hRing, this.hFill]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.setColorAt(0, col); this.scene.add(m); }
@@ -42,11 +39,11 @@ export class View {
     this.sel = new T.Mesh(new T.TorusGeometry(.62, .035, 6, 32), new T.MeshBasicMaterial({ color: '#fff4cf', toneMapped: false })); this.sel.rotation.x = PI / 2; this.sel.visible = false; this.scene.add(this.sel);
     // Shards for every kind of burst.
     const P = 360, ch = this.chip = new T.InstancedMesh(new T.OctahedronGeometry(1, 0), new T.MeshBasicMaterial({ toneMapped: false }), P); ch.frustumCulled = false; this.chips = Array.from({ length: P }, () => ({ life: 0 })); this.ci = 0; for (let i = 0; i < P; i++) ch.setColorAt(i, col); this.scene.add(ch);
-    this.ghost = new T.Group(); this.scene.add(this.ghost); this.o = new T.Object3D(); this.cv = new T.Color(); this.edge = R; this.edgeAt = R; this.ray = new T.Raycaster();
+    this.ghost = new T.Group(); this.scene.add(this.ghost); this.o = new T.Object3D(); this.cv = new T.Color(); this.ray = new T.Raycaster();
   }
   clear() {
     this.world.traverse(o => { if (o.isMesh) o.geometry.dispose(); if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } }); this.world.clear();
-    this.tiles = CELLS.map(() => null); this.units = new Map(); this.cores = new Map(); this.builds = new Map(); this.tox = []; this.hl = []; this.colors = []; this.doomed = 0;
+    this.tiles = CELLS.map(() => null); this.units = new Map(); this.cores = new Map(); this.builds = new Map(); this.tox = []; this.hl = []; this.colors = [];
   }
 
   // ---- timing ----
@@ -92,7 +89,7 @@ export class View {
 
   // ---- state ----
   sync(s) {
-    this.colors = s.players.map(p => FACTIONS[p.f].color); this.facs = s.players.map(p => p.f); this.edgeAt = s.edge; this.doomed = s.edge > 2 && s.fall - s.round <= 1 ? s.edge : 0;
+    this.colors = s.players.map(p => FACTIONS[p.f].color); this.facs = s.players.map(p => p.f);
     CELLS.forEach(({ i }) => { const t = s.tiles[i], v = this.tiles[i]; if (!t) { if (v) this.dropTile(i); return; } const k = `${t.t}${t.h}${t.cov}${t.br}${t.br ? t.o : ''}`; if (!v || v.k !== k) this.addTile(i, t); else v.t = { ...t };
       const b = this.builds.get(i), bk = t.b && t.b.k + t.o; if (b && b.k !== bk) { this.world.remove(b.g); this.builds.delete(i); } if (t.b && !this.builds.has(i)) this.addBuild(i, t); });
     for (const [i, b] of this.builds) if (!s.tiles[i]?.b) { this.world.remove(b.g); this.builds.delete(i); } else this.bar(b, s.tiles[i].b.hp, { dynamo: 2, turret: 3, spire: 3 }[s.tiles[i].b.k], this.colors[s.tiles[i].o] || '#999');
@@ -120,12 +117,13 @@ export class View {
     if (UNITS[u.k].fly) { pl.position.y = -.25; pl.scale.setScalar(.8); }
     g.position.set(X(u.i), this.stand(u), Z(u.i)); g.rotation.y = Math.atan2(-X(u.i), -Z(u.i)); this.world.add(g); const v = { g, body, mat, pm, i: u.i, d: { ...u }, tall: u.k === 'frigate' ? 1.75 : UNITS[u.k].cmd ? 1.85 : u.k === 'ratling' ? 1.1 : 1.5, ph: Math.random() * 6 }; this.units.set(u.id, v); this.dress(v); return v;
   }
-  dress(v) { const c = v.d.ready && !v.d.shock ? 1 : .5; v.mat.color.setScalar(c); v.pm.color.setScalar(c === 1 ? 1 : .6); this.bar(v, v.d.hp, v.d.max, this.colors[v.d.p], v.d.shock); }
+  dress(v) { const c = v.d.ready && !v.d.shock ? 1 : .5; v.mat.color.setScalar(c); v.pm.color.setScalar(c === 1 ? 1 : .6); this.bar(v, v.d.hp, v.d.max, this.colors[v.d.p], v.d.shock, v.d.rank); }
   /** Health pips drawn once per distinct state. */
-  bar(v, hp, max, col, shock) {
-    if (!v) return; const key = `${hp}/${max}${col}${shock || ''}`; if (v.bk === key) return; v.bk = key; if (v.bar) { v.bar.material.map.dispose(); v.bar.material.dispose(); v.g.remove(v.bar); } if (col === undefined) { v.bar = null; return; }
-    const n = Math.max(1, Math.round(max)), w = 22, W = n * w + 12, H = shock ? 74 : 34, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = 'rgba(28,20,44,.86)'; g.beginPath(); g.roundRect(0, H - 34, W, 34, 9); g.fill();
+  bar(v, hp, max, col, shock, rank = 0) {
+    if (!v) return; const key = `${hp}/${max}${col}${shock || ''}${rank}`; if (v.bk === key) return; v.bk = key; if (v.bar) { v.bar.material.map.dispose(); v.bar.material.dispose(); v.g.remove(v.bar); } if (col === undefined) { v.bar = null; return; }
+    const n = Math.max(1, Math.round(max)), w = 22, W = n * w + 12 + rank * 24, H = shock ? 74 : 34, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = 'rgba(28,20,44,.86)'; g.beginPath(); g.roundRect(0, H - 34, W, 34, 9); g.fill();
     for (let i = 0; i < n; i++) { g.fillStyle = i < hp ? col : 'rgba(255,255,255,.16)'; g.beginPath(); g.roundRect(8 + i * w, H - 27, w - 5, 20, 4); g.fill(); if (i < hp) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(9 + i * w, H - 26, w - 7, 5); } }
+    for (let i = 0; i < rank; i++) { g.fillStyle = '#ffe28a'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * PI / 5 - PI / 2, q = k % 2 ? 5 : 11; g.lineTo(n * w + 20 + i * 24 + Math.cos(a) * q, H - 17 + Math.sin(a) * q); } g.fill(); }
     if (shock) { g.fillStyle = '#ffe14d'; g.strokeStyle = '#1c142c'; g.lineWidth = 5; g.beginPath(); const x = W / 2; g.moveTo(x + 6, 0); g.lineTo(x - 13, 22); g.lineTo(x - 1, 22); g.lineTo(x - 7, 38); g.lineTo(x + 13, 15); g.lineTo(x + 1, 15); g.closePath(); g.stroke(); g.fill(); }
     const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; const sp = new T.Sprite(new T.SpriteMaterial({ map: m, transparent: true, depthTest: false, toneMapped: false })); sp.scale.set(W / 118, H / 118, 1); sp.position.y = v.tall + (shock ? .17 : 0); sp.renderOrder = 6; v.g.add(sp); v.bar = sp;
   }
@@ -161,6 +159,7 @@ export class View {
   impact(e, hit) { if (hit) { this.burst(e.to, ['#fff3c4', '#ffb35c'], 8 + e.hits * 4, 3.5); this.shake = Math.max(this.shake, .06 + e.hits * .04); this.sound?.('hit', e.hits); } else { this.float(e.to, 'Miss', '#fff'); this.sound?.('miss'); } }
   async on_hurt(e) { this.float(e.i, '−' + Math.round(e.n), '#ff8a7a'); const v = e.w === 'u' ? this.units.get(e.id) : e.w === 'b' ? this.builds.get(e.i) : [...this.cores.values()].find(c => c.i === e.i); if (!v) return; if (e.w === 'u') { v.d.hp = e.hp; this.dress(v); } else { const [, max] = (v.bk || '0/5').match(/\/(\d+)/) || [0, 5]; const o = e.w === 'c' ? v.o : this.tiles[e.i]?.t.o; this.bar(v, e.hp, +max, this.colors[o] || '#999'); } const x = v.g.position.x; this.tween(.3, t => { v.g.position.x = x + Math.sin(t * 28) * .07 * (1 - t); }); await this.wait(.12); }
   async on_heal(e) { const v = this.units.get(e.id); if (!v) return; if (e.max) v.d.max = e.max; v.d.hp = e.hp; this.dress(v); this.burst(v.i, '#8dffb0', 6, 1.6); if (e.grown) { this.float(v.i, 'Grows', '#b9f28c'); await this.tween(.3, t => v.g.scale.setScalar(1 + e.grown * .08 * back(t))); } }
+  async on_rank(e) { const v = this.units.get(e.id); if (!v) return; Object.assign(v.d, { hp: e.hp, max: e.max, rank: e.rank }); this.dress(v); this.float(v.i, 'Veteran', '#ffe28a'); this.ring(v.i, '#ffe28a', 1.4); this.sound?.('power'); await this.wait(.25); }
   async on_mend(e) { this.float(e.i, '+1', '#b9f28c'); }
   async on_shock(e) { const v = this.units.get(e.id); if (!v) return; v.d.shock = e.on; this.dress(v); if (e.on) { this.burst(v.i, '#ffe14d', 14, 2.5, .8); this.float(v.i, 'Shocked', '#ffe14d'); this.sound?.('shock'); await this.wait(.15); } }
   async on_ready(e) { const v = this.units.get(e.id); if (v) { v.d.ready = true; this.dress(v); this.ring(v.i, '#fff3c4', 1); } }
@@ -183,7 +182,7 @@ export class View {
   async on_build({ i, b }) { this.attend(i); const t = { ...this.tiles[i].t, b, cov: false }; this.addTile(i, t); const v = this.addBuild(i, t); this.sound?.('build'); this.burst(i, ['#fff3c4', '#c9923a'], 16, 3); await this.tween(.45, t => v.g.scale.set(1, Math.max(.01, back(t)), 1)); }
   async on_raze({ i }) { const b = this.builds.get(i); if (b) { this.world.remove(b.g); this.builds.delete(i); } this.burst(i, ['#c9923a', '#7f8794', '#ff8a4d'], 26, 4.5); this.sound?.('die'); await this.wait(.2); }
   async on_cover({ cells }) { for (const i of cells) if (this.tiles[i]) { this.addTile(i, { ...this.tiles[i].t, cov: true }); this.burst(i, '#74b353', 6, 2); } await this.wait(.25); }
-  async on_edge({ r }) { this.edgeAt = r; this.goal.dist = Math.max(this.goal.dist, 34); this.shake = .5; this.sound?.('edge'); await this.wait(.7); }
+  async on_claim({ p }) { if (p < 0) return; this.sound?.('claim'); for (const c of this.cores.values()) if (c.o === p) this.ring(c.i, this.colors[p], 3, 1.1); await this.wait(.8); }
   async on_fx(e) {
     if (e.to != null) this.attend(e.to);
     if (e.kind === 'meteor') { const m = M.meteorMesh(), b = this.point(e.to, .3), a = b.clone().add(new T.Vector3(-7, 15, -5)); m.scale.setScalar(1.8); m.rotation.z = .45; this.world.add(m); this.sound?.('shot'); await this.tween(.55, t => m.position.lerpVectors(a, b, t * t)); this.world.remove(m); M.free(m); this.burst(e.to, ['#ff8a4d', '#ffd08a', '#4a2f3b'], 50, 7); this.ring(e.to, '#ffb35c', 2.6); this.shake = .45; this.sound?.('blast'); await this.wait(.2); }
@@ -200,11 +199,9 @@ export class View {
     for (const n in L) L[n] += (G[n] - L[n]) * k; this.shake *= Math.exp(-dt * 6); if (this.calm) this.shake = 0;
     this.place(L, this.shake);
     o.rotation.set(0, 0, 0); this.cd.forEach((c, i) => { const x = ((c.k.x + t * c.k.v + 300) % 120) - 60; o.position.set(x + c.x, c.k.y + c.y, c.k.z + c.z); o.scale.set(c.r, c.h, c.r); o.updateMatrix(); this.clouds.setMatrixAt(i, o.matrix); }); this.clouds.instanceMatrix.needsUpdate = true;
-    this.edge += (this.edgeAt - this.edge) * Math.min(1, dt * 1.4); this.far.forEach((f, i) => { const v = clamp((f.d - this.edge) * 1.4 - .3, 0, 1); o.position.set(f.x, -2.7 + (f.d - this.edge) * .2 + Math.sin(t * .9 + f.p) * .22, f.z); o.scale.set(Math.max(.001, v * (.96 + f.h * .2)), v ? 1.1 + f.h * 1.5 : .001, Math.max(.001, v * (.96 + f.h * .2))); o.updateMatrix(); this.storm.setMatrixAt(i, o.matrix); }); this.storm.instanceMatrix.needsUpdate = true;
     this.chips.forEach((c, i) => { if (c.life > 0) { c.life -= dt * 1.5; c.vy -= dt * 9; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; } const s = c.life > 0 ? c.s * Math.min(1, c.life * 2) : 0; o.position.set(c.x || 0, c.y || 0, c.z || 0); o.rotation.set(t * 5 + i, i, 0); o.scale.setScalar(Math.max(.0001, s)); o.updateMatrix(); this.chip.setMatrixAt(i, o.matrix); }); this.chip.instanceMatrix.needsUpdate = true;
     for (const c of this.cores.values()) { c.gem.rotation.y = t * .7 + c.i; c.gem.position.y = 1.15 + Math.sin(t * 1.4 + c.i) * .07; }
     for (const u of this.units.values()) { const fly = UNITS[u.d.k].fly; u.body.position.y = .07 + (fly ? Math.sin(t * 1.6 + u.ph) * .06 : 0); const b = u.d.ready ? Math.sin(t * 2.4 + u.ph) * .012 : 0; if (!u.gone) u.body.scale.y = u.body.scale.x * (1 + b); }
-    if (this.doomed && !this.tw.length) CELLS.forEach(c => { const v = this.tiles[c.i]; if (v && c.d >= this.doomed) v.g.rotation.set(Math.sin(t * 21 + c.i) * .012, 0, Math.cos(t * 17 + c.i * 2) * .012); });
     this.hFill.material.opacity = .24 + Math.sin(t * 4) * .08; this.tox.forEach((m, i) => { m.rotation.y = t * .3; m.material.opacity = .24 + Math.sin(t * 2 + i) * .08; });
     const s = this.selId && this.units.get(this.selId); this.sel.visible = !!s; if (s) { this.sel.position.set(s.g.position.x, this.height(s.i) + .12, s.g.position.z); this.sel.scale.setScalar(1 + Math.sin(t * 5) * .04); }
     this.r.render(this.scene, this.cam);

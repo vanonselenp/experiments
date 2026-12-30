@@ -40,14 +40,28 @@ test('nobody is drawn more than twice running while others wait', () => {
   for (let n = 0; n < 80 && s.win < 0; n++) { const p = s.cur; run = p === last ? run + 1 : 1; last = p; if (run > 2) assert.ok(!s.bag.some(x => x !== p) || s.seenEmpty, 'streak'); const others = s.bag.some(x => x !== p); S.apply(s, { k: 'regroup' }); if (!others) { run = 0; last = -1; } }
 });
 
+test('a grey core wakes at the end of the round, unless a rival contests it', () => {
+  for (const contested of [false, true]) {
+    const s = game(), c = s.cores.find(c => c.o < 0), spots = S.NB[c.i].filter(i => s.tiles[i]), r = s.round; s.units.find(u => u.p === 0).i = spots[0]; if (contested) s.units.find(u => u.p === 1).i = spots[1];
+    assert.equal(c.o, -1); while (s.round === r) S.apply(s, { k: 'regroup' }); assert.equal(c.o, contested ? -1 : 0);
+  }
+});
+
+test('a claim needs 6 cores held for a full round, and losing one breaks it', () => {
+  const setup = () => { const s = game(); s.cores.filter(c => c.o < 0).forEach(c => { c.o = 0; }); while (s.claim < 0) S.apply(s, { k: 'regroup' }); return s; };
+  const s = setup(), round = s.round; assert.equal(s.claim, 0); assert.equal(s.win, -1); while (s.win < 0) S.apply(s, { k: 'regroup' }); assert.equal(s.win, 0); assert.equal(s.how, 'land'); assert.equal(s.round, round + 1);
+  const b = setup(), core = b.cores.find(c => c.o === 0), u = b.units.find(u => u.p === 1); while (b.cur !== 1) S.apply(b, { k: 'regroup' });
+  core.hp = 1; u.atk = 60; u.ready = true; u.i = S.NB[core.i].find(i => b.tiles[i] && !S.unitAt(b, i)); S.apply(b, { k: 'strike', u: u.id, to: core.i }); assert.equal(core.o, 1); assert.equal(b.claim, -1); assert.equal(u.rank, 1);
+});
+
 test('computer players finish matches legally with 2 and 3 commanders', () => {
   for (const [fs, seed] of [[['imp', 'nez'], 1], [['cho', 'ver'], 2], [['ver', 'imp', 'cho'], 3]]) {
     let s = game(fs, seed), n = 0;
-    while (s.win < 0 && n++ < 500) {
+    while (s.win < 0 && n++ < 1500) {
       const who = s.cur, tk = s.tokens; for (const a of think(s, 1)) { if (s.win >= 0 || s.tokens !== tk || s.cur !== who) break; S.apply(s, a); }
       if (s.tokens === tk && s.win < 0) S.apply(s, { k: 'done' });
       s = JSON.parse(JSON.stringify(s)); assert.equal(new Set(s.units.map(u => u.i)).size, s.units.length);
     }
-    assert.ok(s.win >= 0); assert.ok(s.round <= 16);
+    assert.ok(s.win >= 0); assert.ok(s.round < 100);
   }
 });
