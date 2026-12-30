@@ -1,6 +1,6 @@
 // Computer commander: tries every sensible action on a copy of the state with
 // average dice, scores the result, and keeps the best.
-import { FACTIONS, UNITS, CARDS } from './data.mjs';
+import { FACTIONS, UNITS, CARDS, BASICS } from './data.mjs';
 import * as S from './sim.mjs';
 const { CELLS, NB, dist } = S;
 
@@ -18,7 +18,7 @@ function side(s, p) {
   const P = s.players[p]; if (!P.alive) return -60;
   let v = 0; const D = field(s, p);
   let cores = 0;
-  for (const c of s.cores) if (c.o === p) { const L = c.great ? 1.15 : 1; cores++; v += L * (6 + (c.great ? 5 : 0) + (s.claim === p ? 20 : 13) * c.hp / c.max); if (c.hp < 3) v -= 2 * L; }
+  for (const c of s.cores) if (c.o === p) { const L = c.great ? 1.15 : 1; cores++; v += L * (6 + (c.great ? 5 : 0) + (s.claim === p ? 20 : 13) * c.hp / c.max); if (c.hp < 3) v -= 2 * L; v += L * 4.5 * ((c.lv || 1) - 1); }
   if (cores === 1) v -= 7; if (s.claim === p) v += 16; else v += 8 * Math.min(1, cores / S.claimNeed(s)) ** 3;
   for (const c of s.cores) if (c.o < 0) { let mine = false, theirs = false; for (const u of s.units) if (dist(u.i, c.i) === 1) u.p === p ? mine = true : theirs = true; if (mine) v += theirs ? 2 : c.great ? 13 : 9; }
   let atHeart = 0;
@@ -71,6 +71,7 @@ export function options(s) {
       if (c.k === 'landrise') { for (const rot of [0, 2, 4]) out.push([{ k: 'play', c: c.id, to, rot, burn }]); } else out.push([{ k: 'play', c: c.id, to, burn }]);
     }
   }
+  for (const b in BASICS) for (const to of S.basicTargets(s, p, b)) for (const size of b === 'land' ? [1, 2, 4] : [0]) for (const rot of b === 'land' ? [0, 2, 4] : [0]) { const a = { k: 'basic', b, to, rot, size }, burn = fuel(P, S.basicCost(s, p, a), null, 0, null); if (burn) out.push([{ ...a, burn }]); }
   for (const u of s.units) if (u.p === p) {
     if (u.shock) { out.push([{ k: 'steady', u: u.id }]); continue; }
     if (!u.ready) continue;

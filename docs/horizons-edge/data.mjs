@@ -27,25 +27,34 @@ export const UNITS = {
   marshal: { name: 'Marshal Cogsworth', cost: 4, hp: 6, atk: 3, rng: 1, mv: 3, def: 1, cmd: 1, ab: { id: 'baton', name: 'Shock Baton', e: 'V', c: 1, tg: 'strike', d: 'Strike. A survivor is shocked.' } },
   guard: { name: 'Brass Guardsman', cost: 2, hp: 3, atk: 2, rng: 3, mv: 2, def: 1, ab: { id: 'over', name: 'Overcharge', e: 'V', c: 1, tg: 'strike', d: 'Strike with 2 extra dice, then take 1 damage.' } },
   dragoon: { name: 'Clockwork Dragoon', cost: 3, hp: 4, atk: 3, rng: 1, mv: 4, def: 0, ab: { id: 'lance', name: 'Lance Charge', e: 'V', c: 1, tg: 'strike', d: 'Strike with 1 extra die per hex moved this turn, up to 3.' } },
-  frigate: { name: 'Sky Frigate', cost: 5, hp: 4, atk: 3, rng: 3, mv: 3, def: 1, fly: 1, ab: { id: 'chain', name: 'Chain Lightning', e: 'V', c: 2, tg: 'strike', d: 'Strike, then arc to 2 more enemies, each within 2 hexes of the last.' } },
+  frigate: { name: 'Sky Frigate', cost: 5, hp: 5, atk: 3, rng: 3, mv: 3, def: 1, fly: 1, ab: { id: 'chain', name: 'Chain Lightning', e: 'V', c: 2, tg: 'strike', d: 'Strike, then arc to 2 more enemies, each within 2 hexes of the last.' } },
 
   daimyo: { name: 'Daimyo Blackfang', cost: 3, hp: 6, atk: 3, rng: 1, mv: 3, def: 1, cmd: 1, ab: { id: 'drum', name: 'War Drum', e: 'B', c: 1, tg: 'self', d: 'Adjacent friends are ready to act again and shake off shock.' } },
   clanrat: { name: 'Clanrats', cost: 2, hp: 3, atk: 2, rng: 1, mv: 3, def: 0, n: 2, ab: { id: 'gnaw', name: 'Gnaw Through', e: 'F', c: 1, tg: 'bridge', d: 'Drop an adjacent skyway hex and anyone standing on it.' } },
-  samurai: { name: 'Blade-Tail Samurai', cost: 2, hp: 4, atk: 3, rng: 1, mv: 4, def: 0, ab: { id: 'lucky', name: 'Lucky Strike', e: 'F', c: 1, tg: 'strike', d: 'Two times in three the strike does double damage. Otherwise it misses.' } },
+  samurai: { name: 'Blade-Tail Samurai', cost: 2, hp: 3, atk: 3, rng: 1, mv: 4, def: 0, ab: { id: 'lucky', name: 'Lucky Strike', e: 'F', c: 1, tg: 'strike', d: 'Two times in three the strike does double damage. Otherwise it misses.' } },
   brood: { name: 'Broodmother', cost: 3, hp: 6, atk: 2, rng: 1, mv: 2, def: 0, ab: { id: 'litter', name: 'Litter', e: 'B', c: 1, tg: 'self', d: 'Birth 2 ratlings beside her.' } },
   assassin: { name: 'Shadow Assassin', cost: 3, hp: 3, atk: 3, rng: 1, mv: 3, def: 0, ab: { id: 'lucky', name: 'Lucky Strike', e: 'F', c: 1, tg: 'strike', d: 'Two times in three the strike does double damage. Otherwise it misses.' } },
   ratling: { name: 'Ratling', cost: 1, hp: 1, atk: 1, rng: 1, mv: 3, def: 0 },
 
   hierophant: { name: 'The Hierophant', cost: 4, hp: 4, atk: 2, rng: 3, mv: 3, def: 0, cmd: 1, ab: { id: 'bolt', name: 'Chaos Bolt', e: 'F', c: 2, tg: 'range4', d: 'Deal 1 to 4 damage within 4 hexes. If it kills, the ground falls too.' } },
   acolyte: { name: 'Choir Acolyte', cost: 2, hp: 2, atk: 2, rng: 2, mv: 3, def: 0, ab: { id: 'blink', name: 'Blink', e: 'E', c: 1, tg: 'blink', step: 1, d: 'Instead of moving, teleport up to 4 hexes. May still strike.' } },
-  rift: { name: 'Riftwalker', cost: 4, hp: 3, atk: 3, rng: 1, mv: 3, def: 0, fly: 1, ab: { id: 'warp', name: 'Reality Warp', e: 'F', c: 3, tg: 'swap', d: 'Swap places with any unit within 3 hexes, even over the void.' } },
+  rift: { name: 'Riftwalker', cost: 4, hp: 3, atk: 2, rng: 1, mv: 3, def: 0, fly: 1, ab: { id: 'warp', name: 'Reality Warp', e: 'F', c: 3, tg: 'swap', d: 'Swap places with any unit within 3 hexes, even over the void.' } },
   idol: { name: 'Storm Idol', cost: 4, hp: 5, atk: 3, rng: 3, mv: 1, def: 1, ab: { id: 'storm', name: 'Chaos Storm', e: 'F', c: 2, tg: 'self', d: 'Roll 2 dice at every other unit within 2 hexes, friend or foe.' } },
 
   grafter: { name: 'Chief Grafter', cost: 4, hp: 6, atk: 3, rng: 2, mv: 3, def: 1, cmd: 1, ab: { id: 'regen', name: 'Regenerate', e: 'B', c: 1, tg: 'heal', d: 'Heal a friend within 3 hexes by 3 and clear its shock.' } },
   spore: { name: 'Sporeling', cost: 2, hp: 4, atk: 3, rng: 1, mv: 4, def: 0, ab: { id: 'toxic', name: 'Toxic Cloud', e: 'B', c: 1, tg: 'self', d: 'Adjacent hexes turn toxic: 1 damage to enemies now and for 2 rounds.' } },
-  thornback: { name: 'Thornback', cost: 3, hp: 6, atk: 3, rng: 1, mv: 3, def: 1, ab: { id: 'grow', name: 'Rapid Growth', e: 'B', c: 1, tg: 'self', d: 'Gain 1 die, 1 health and 1 maximum health for good, up to 3 times.' } },
-  golem: { name: 'Magnet Golem', cost: 3, hp: 6, atk: 4, rng: 1, mv: 2, def: 0, ab: { id: 'pull', name: 'Magnetic Pull', e: 'V', c: 1, tg: 'pull', d: 'Drag an enemy within 4 hexes up to 3 closer. Over void, it falls. If it ends adjacent, strike it.' } },
+  thornback: { name: 'Thornback', cost: 2, hp: 6, atk: 3, rng: 1, mv: 3, def: 1, ab: { id: 'grow', name: 'Rapid Growth', e: 'B', c: 1, tg: 'self', d: 'Gain 1 die, 1 health and 1 maximum health for good, up to 3 times.' } },
+  golem: { name: 'Magnet Golem', cost: 3, hp: 7, atk: 4, rng: 1, mv: 2, def: 0, ab: { id: 'pull', name: 'Magnetic Pull', e: 'V', c: 1, tg: 'pull', d: 'Drag an enemy within 4 hexes up to 3 closer. Over void, it falls. If it ends adjacent, strike it.' } },
 };
+
+// Permanent cards: always in reach, never used up. Each still costs the token.
+// Bridges and land cost 1 energy a hex.
+export const BASICS = {
+  bridge: { name: 'Bridge', max: 5, d: 'Lay up to 5 hexes of skyway from your territory, for 1 energy each.' },
+  land: { name: 'Raise land', max: 4, d: 'Raise up to 4 hexes beside your territory, of the same ground, for 1 energy each.' },
+  up: { name: 'Upgrade core', cost: 5, d: 'Heals the core and gives 3 more health and 1 more hex of deploy range. At level 3, units deployed in its range arrive as veterans.' },
+};
+export const CORE_MAX = 3;
 
 // surge = [type, amount]: bonus when that much of the cost is paid in that type.
 export const CARDS = {
@@ -73,7 +82,7 @@ export const DECK = f => {
   const F = FACTIONS[f], out = [];
   const add = (k, n) => { while (n--) out.push(k); };
   add(F.units[0], 3); add(F.units[1], 3); add(F.units[2], 2); add(F.sig[0], 2); add(F.sig[1], 2);
-  add('landrise', 2); add('skyway', 4); add('anchor', 1); add('dynamo', 2); add('turret', 1); add('spire', 1); add('meteor', 1); add('rally', 1);
+  add('landrise', 1); add('skyway', 2); add('anchor', 1); add('dynamo', 2); add('turret', 2); add('spire', 1); add('meteor', 2); add('rally', 2);
   return out;
 };
 export const BUILDINGS = { dynamo: { name: 'Dynamo', hp: 2 }, turret: { name: 'Coil Turret', hp: 3 }, spire: { name: 'Command Spire', hp: 3 } };

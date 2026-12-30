@@ -1,5 +1,5 @@
 // Rules for Horizon's Edge. No DOM, no rendering: state in, events out.
-import { FACTIONS, UNITS, CARDS, BUILDINGS, DECK } from './data.mjs';
+import { FACTIONS, UNITS, CARDS, BUILDINGS, DECK, BASICS, CORE_MAX } from './data.mjs';
 
 // ---- hex grid -------------------------------------------------------------
 export const R = 8;
@@ -44,7 +44,7 @@ export const coresOf = (s, p) => s.cores.filter(c => c.o === p);
 const solid = (s, i) => (s.tiles[i] && s.tiles[i].b) || coreAt(s, i);
 const freeLand = (s, i) => s.tiles[i] && !solid(s, i) && !unitAt(s, i);
 /** Cores needed to claim the sky. */
-export const claimNeed = s => s.players.length > 2 ? 5 : 6;
+export const claimNeed = s => s.players.length > 2 ? 6 : 7;
 const SIEGE = 2; // extra dice units roll at a core
 const holds = (s, p) => s.players[p].alive && coresOf(s, p).length >= claimNeed(s);
 
@@ -126,17 +126,17 @@ export function abilTargets(s, u) {
 }
 
 const touches = (s, p, i) => nbs(i).some(j => s.tiles[j] && s.tiles[j].o === p);
-export function landCells(s, p, to, rot = 0) {
+export function landCells(s, p, to, rot = 0, size = 4) {
   const c = CELLS[to], a = DIRS[rot % 6], b = DIRS[(rot + 1) % 6];
-  return [to, at(c.q + a[0], c.r + a[1]), at(c.q + b[0], c.r + b[1]), at(c.q + a[0] + b[0], c.r + a[1] + b[1])].filter(i => i >= 0 && !s.tiles[i]);
+  return [to, at(c.q + a[0], c.r + a[1]), at(c.q + b[0], c.r + b[1]), at(c.q + a[0] + b[0], c.r + a[1] + b[1])].slice(0, size).filter(i => i >= 0 && !s.tiles[i]);
 }
 /** Void hexes a skyway to `to` would fill, or null. */
-export function wayCells(s, p, to) { const m = wayMap(s, p); return m.has(to) ? wayPath(m, to) : null; }
+export function wayCells(s, p, to, size = 4) { const m = wayMap(s, p, size); return m.has(to) ? wayPath(m, to) : null; }
 const wayPath = (m, to) => { const out = []; for (let i = to; i >= 0; i = m.get(i).prev) out.unshift(i); return out; };
-function wayMap(s, p) {
+function wayMap(s, p, size = 4) {
   const m = new Map(); let front = [];
   for (const c of CELLS) if (!s.tiles[c.i] && touches(s, p, c.i)) { m.set(c.i, { n: 1, prev: -1 }); front.push(c.i); }
-  for (let n = 2; n <= 4; n++) { const next = []; for (const i of front) for (const j of nbs(i)) if (!s.tiles[j] && !m.has(j)) { m.set(j, { n, prev: i }); next.push(j); } front = next; }
+  for (let n = 2; n <= size; n++) { const next = []; for (const i of front) for (const j of nbs(i)) if (!s.tiles[j] && !m.has(j)) { m.set(j, { n, prev: i }); next.push(j); } front = next; }
   return m;
 }
 export const anchorCells = (s, i) => [i, ...nbs(i)].filter(j => !s.tiles[j]);
@@ -154,7 +154,7 @@ export function targets(s, p, key) {
       return [x.i, ...nbs(x.i)].some(j => (s.tiles[j] && s.tiles[j].o === p) || touches(s, p, j));
     }).map(x => x.i);
     case 'build': return land.filter(i => s.tiles[i].o === p && !s.tiles[i].br && freeLand(s, i));
-    case 'summon': return mine.length >= 10 ? [] : land.filter(i => s.tiles[i].o === p && !s.tiles[i].br && freeLand(s, i) && s.cores.some(k => k.o === p && dist(k.i, i) <= 2));
+    case 'summon': return mine.length >= 10 ? [] : land.filter(i => s.tiles[i].o === p && !s.tiles[i].br && freeLand(s, i) && s.cores.some(k => k.o === p && dist(k.i, i) <= deployRange(k)));
     case 'meteor': return land.filter(i => !coreAt(s, i)).filter(nearMine(5, true));
     case 'ray': return CELLS.map(x => x.i).filter(i => foe(s, p, i)).filter(nearMine(4));
     case 'own': return mine.filter(u => c === CARDS.dishonour ? true : nbs(u.i).some(j => { const o = unitAt(s, j); return o && o.p !== p; })).map(u => u.i);
@@ -164,6 +164,19 @@ export function targets(s, p, key) {
   }
   return [];
 }
+
+/** Legal targets of an always-available build. */
+export function basicTargets(s, p, b) {
+  if (b === 'bridge') return [...wayMap(s, p, BASICS.bridge.max).keys()];
+  if (b === 'land') return targets(s, p, 'landrise');
+  return coresOf(s, p).filter(c => (c.lv || 1) < CORE_MAX).map(c => c.i);
+}
+/** The hexes a permanent card would fill, and what it costs. */
+export const basicCells = (s, p, a) => a.b === 'bridge' ? wayCells(s, p, a.to, BASICS.bridge.max) || [] : a.b === 'land' ? landCells(s, p, a.to, a.rot || 0, a.size || 2) : [];
+export const basicCost = (s, p, a) => a.b === 'up' ? BASICS.up.cost : a.to == null ? 1 : basicCells(s, p, a).length;
+/** New ground matches the land it grows from. */
+export function groundFor(s, p, to) { const j = nbs(to).find(j => s.tiles[j] && s.tiles[j].o === p && !s.tiles[j].br); return j === undefined ? FACTIONS[s.players[p].f].en[0] : s.tiles[j].t; }
+export const deployRange = c => 1 + (c.lv || 1);
 
 export const total = p => p.en.E + p.en.V + p.en.B + p.en.F;
 export const burnValue = c => c.cmd ? 0 : CARDS[c.k].burn || 1;
@@ -184,6 +197,7 @@ function draw(s, p, n) {
 }
 function spawn(s, p, k, i, ready = false) {
   const d = UNITS[k], u = { id: s.nid++, k, p, i, hp: d.hp, max: d.hp, atk: d.atk, ready, shock: false, grown: 0 };
+  if (s.cores.some(c => c.o === p && c.lv === CORE_MAX && dist(c.i, i) <= deployRange(c)) && k !== 'assassin') { u.rank = 1; u.atk++; u.max++; u.hp++; }
   s.units.push(u); say('summon', { u: { ...u } }); return u;
 }
 function kill(s, u, fall) {
@@ -217,10 +231,10 @@ function hit(s, i, n, by) {
   return false;
 }
 function capture(s, c, p) {
-  const from = c.o; c.o = p; c.hp = from < 0 ? c.max : Math.ceil(c.max / 2);
+  const from = c.o; c.o = p; if (c.lv > 1) { c.lv--; c.max -= 3; } c.hp = from < 0 ? c.max : Math.ceil(c.max / 2);
   const cells = []; for (const x of CELLS) { const t = s.tiles[x.i]; if (t && t.core === c.id) { t.o = p; cells.push(x.i); } }
   s.players[p].caps++;
-  say('capture', { id: c.id, i: c.i, p, from, cells, hp: c.hp });
+  say('capture', { id: c.id, i: c.i, p, from, cells, hp: c.hp, c: { ...c } });
   if (from >= 0 && !coresOf(s, from).length) out(s, from);
   checkClaim(s);
 }
@@ -417,6 +431,7 @@ function newRound(s) {
 export function afford(p, a, s) {
   const en = { ...p.en }; for (const id of a.burn || []) { const c = p.hand.find(c => c.id === id); if (c) en[c.e] += burnValue(c); }
   if (a.k === 'play') { const c = p.hand.find(c => c.id === a.c); return !!c && en.E + en.V + en.B + en.F >= CARDS[c.k].cost; }
+  if (a.k === 'basic') return en.E + en.V + en.B + en.F >= basicCost(s, p.id, a);
   if (a.k === 'power') { const ab = def(unitById(s, a.u)).ab; return en[ab.e] >= ab.c; }
   return true;
 }
@@ -462,6 +477,15 @@ export function apply(s, a) {
     }
     case 'done': { if (!s.act) bad('nothing to end'); const u = unitById(s, s.act.u); if (u) u.ready = false; endToken(s); break; }
     case 'steady': { free(); const u = unitById(s, a.u); if (!u || u.p !== p || !u.shock) bad('not shocked'); shock(s, u, false); endToken(s); break; }
+    case 'basic': {
+      free(); if (!BASICS[a.b]) bad('no such build'); if (!basicTargets(s, p, a.b).includes(a.to)) bad('build target');
+      const cells = basicCells(s, p, a), cost = basicCost(s, p, a); if (total(P) < cost) bad('not enough energy');
+      pay(P, cost, null, FACTIONS[P.f].en); say('basic', { p, b: a.b, to: a.to });
+      if (a.b === 'bridge') raise(s, p, cells, 'E', { br: true });
+      if (a.b === 'land') raise(s, p, cells, groundFor(s, p, a.to));
+      if (a.b === 'up') { const c = coreAt(s, a.to); c.lv = (c.lv || 1) + 1; c.max += 3; c.hp = c.max; say('level', { c: { ...c } }); }
+      endToken(s); break;
+    }
     case 'regroup': free(); draw(s, P, 1); if (P.f === 'imp') P.en.V = Math.min(9, P.en.V + 1); say('regroup', { p }); endToken(s); break;
     default: bad(a.k);
   }

@@ -9,6 +9,9 @@ Every commander's tokens go into one bag. Draw a token and its owner takes one
 action: play a card, activate a unit (move, then strike or use a power) or regroup.
 Nobody is drawn more than twice in a row while another commander has tokens left.
 
+- **Permanent cards.** Bridge, Raise land and Upgrade core sit beside the hand and are
+  never used up, so there is always a way to build. Bridges and land cost 1 energy
+  a hex. Upgrades cost 5: more health, wider deployment, veterans at level 3.
 - **Cards are also fuel.** Burn any card for Essence, Voltage, Biomass or Flux.
   Paying with the right type triggers a card's surge; unit powers need a set type.
 - **Build the map.** Raise land, throw skyways over the void, anchor new cores.
@@ -21,7 +24,7 @@ Nobody is drawn more than twice in a row while another commander has tokens left
 - **Veterans** (new): a unit that destroys something or takes a core by striking gains
   a die, a health and a full heal, up to twice. Units roll 2 extra dice at cores.
 - **Capture, don't destroy.** A broken core changes hands with its island and buildings.
-- **Claim the sky** (new): start a round with 6 cores (5 with two rivals) and still
+- **Claim the sky** (new): start a round with 7 cores (6 with two rivals) and still
   hold them at the next to win. The map starts with 7 and anchors add more. Everyone is warned and can break it.
   Land only falls because a player broke it. There is no timer.
 
@@ -34,6 +37,7 @@ A fallen commander returns to hand.
   Portrait, one thumb. Pinch is optional.
 - **Mouse:** click to choose and confirm, drag pans, wheel zooms, right-drag turns.
   R rotates land, Q/E turns the camera, Esc cancels, Space ends or regroups.
+  B, L and U pick the permanent cards.
 
 ## Win / Lose
 - **Win:** hold a claim for a full round, or be the last commander with a core.

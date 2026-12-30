@@ -18,6 +18,15 @@ test('skyways fill void, reach 4 hexes and belong to the builder', () => {
   S.apply(s, { k: 'play', c, to }); assert.ok(s.tiles[to].br); assert.equal(s.tiles[to].o, 0);
 });
 
+test('permanent cards cost 1 energy a hex, can be paid by burning, and upgrades spend 5', () => {
+  let s = game(), p = s.players[0]; p.en = { E: 0, V: 0, B: 0, F: 0 }; p.hand = [{ id: 9001, k: 'rally', e: 'V' }];
+  const near = S.basicTargets(s, 0, 'bridge').find(to => S.basicCost(s, 0, { b: 'bridge', to }) === 1);
+  assert.throws(() => S.apply(s, { k: 'basic', b: 'bridge', to: near })); S.apply(s, { k: 'basic', b: 'bridge', to: near, burn: [9001] }); assert.ok(s.tiles[near].br); assert.equal(S.total(p), 0);
+  s = game(); p = s.players[0]; p.en = { E: 1, V: 1, B: 0, F: 0 }; const to = S.basicTargets(s, 0, 'land').find(to => S.basicCost(s, 0, { b: 'land', to, size: 2 }) === 2);
+  S.apply(s, { k: 'basic', b: 'land', to, size: 2 }); assert.equal(s.tiles[to].o, 0); assert.equal(S.total(p), 0);
+  s = game(); p = s.players[0]; p.en.V = 5; p.en.E = 0; const c = S.coresOf(s, 0)[0]; S.apply(s, { k: 'basic', b: 'up', to: c.i }); assert.equal(c.lv, 2); assert.equal(c.hp, 12); assert.equal(S.total(p), 0);
+});
+
 test('a unit whose bridge is gnawed away falls, and a commander returns to hand', () => {
   const s = game(['nez', 'imp']), rat = s.units.find(u => u.k === 'clanrat'), foe = s.units.find(u => u.p === 1 && UNITS[u.k].cmd);
   const j = S.NB[rat.i].find(i => i >= 0 && !s.tiles[i]); land(s, j); s.tiles[j].br = true; foe.i = j; s.players[0].en.F = 1; rat.ready = true;
@@ -47,8 +56,8 @@ test('a grey core wakes at the end of the round, unless a rival contests it', ()
   }
 });
 
-test('a claim needs 6 cores held for a full round, and losing one breaks it', () => {
-  const setup = () => { const s = game(); s.cores.filter(c => c.o < 0).forEach(c => { c.o = 0; }); while (s.claim < 0) S.apply(s, { k: 'regroup' }); return s; };
+test('a claim needs 7 cores held for a full round, and losing one breaks it', () => {
+  const setup = () => { const s = game(); s.cores.filter(c => c.o < 0).forEach(c => { c.o = 0; }); s.cores.push({ ...s.cores.find(c => c.o === 0), id: 999, i: S.CELLS.find(c => !s.tiles[c.i] && !s.cores.some(k => S.dist(k.i, c.i) < 3)).i }); while (s.claim < 0) S.apply(s, { k: 'regroup' }); return s; };
   const s = setup(), round = s.round; assert.equal(s.claim, 0); assert.equal(s.win, -1); while (s.win < 0) S.apply(s, { k: 'regroup' }); assert.equal(s.win, 0); assert.equal(s.how, 'land'); assert.equal(s.round, round + 1);
   const b = setup(), core = b.cores.find(c => c.o === 0), u = b.units.find(u => u.p === 1); while (b.cur !== 1) S.apply(b, { k: 'regroup' });
   core.hp = 1; u.atk = 60; u.ready = true; u.i = S.NB[core.i].find(i => b.tiles[i] && !S.unitAt(b, i)); S.apply(b, { k: 'strike', u: u.id, to: core.i }); assert.equal(core.o, 1); assert.equal(b.claim, -1); assert.equal(u.rank, 1);

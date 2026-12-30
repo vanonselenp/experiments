@@ -156,8 +156,8 @@ export function coreBase(color, great) {
   const k = new Kit(5), s = great ? 1.25 : 1; k.cyl('#9b93a8', .5 * s, .6 * s, .12, 0, .06, 0, 0, 0, 0, 6); k.cyl('#c4bccd', .38 * s, .44 * s, .12, 0, .18, 0, 0, 0, 0, 6);
   for (let i = 0; i < 6; i++) { const a = i * PI / 3; k.box('#9b93a8', .1, .34 * s, .1, Math.sin(a) * .46 * s, .24, Math.cos(a) * .46 * s, Math.cos(a) * -.12, a, 0); k.glow(() => k.box(color, .05, .05, .05, Math.sin(a) * .44 * s, .28 + .17 * s, Math.cos(a) * .44 * s)); } k.glow(() => k.tor(color, .3 * s, .02, 0, .26, 0, PI / 2)); return k.bake();
 }
-export function coreGem(color, great) {
-  const k = new Kit(9), s = great ? 1.35 : 1, c = new T.Color(color); k.jit = .16; k.gem(c, .24 * s, .52 * s, 0, 0, 0); k.glow(() => { k.gem(c.clone().lerp(new T.Color('#fff'), .55), .1 * s, .62 * s, 0, 0, 0); if (great) { k.tor(c, .46, .016, 0, 0, 0, 1.2, 0); k.tor(c, .54, .012, 0, 0, 0, 1.9, .5); } }); return k.bake();
+export function coreGem(color, great, lv = 1) {
+  const k = new Kit(9), s = great ? 1.35 : 1, c = new T.Color(color); k.jit = .16; k.gem(c, .24 * s, .52 * s, 0, 0, 0); k.glow(() => { k.gem(c.clone().lerp(new T.Color('#fff'), .55), .1 * s, .62 * s, 0, 0, 0); if (great) { k.tor(c, .46, .016, 0, 0, 0, 1.2, 0); k.tor(c, .54, .012, 0, 0, 0, 1.9, .5); } for (let j = 1; j < lv; j++) for (let i = 0; i < 6; i++) { const a = i * PI / 3 + j * .5, q = .34 * s + j * .1; k.gem('#fff3c4', .05, .13, Math.sin(a) * q, j === 1 ? -.16 : .2, Math.cos(a) * q); } }); for (let j = 1; j < lv; j++) k.gem(c, .13 * s, .3 * s, 0, .42 * s + j * .2, 0); return k.bake();
 }
 
 // ---- land -----------------------------------------------------------------

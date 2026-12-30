@@ -3,7 +3,7 @@ import { View } from './view.mjs';
 import * as S from './sim.mjs';
 import { think } from './ai.mjs';
 import * as A from './sound.mjs';
-import { FACTIONS, UNITS, CARDS, ENERGY, TERRAIN, BUILDINGS } from './data.mjs';
+import { FACTIONS, UNITS, CARDS, ENERGY, TERRAIN, BASICS } from './data.mjs';
 
 const $ = q => document.querySelector(q), KEY = 'horizons-edge:', load = k => { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch { return null; } }, store = (k, v) => { try { v === null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* private mode */ } };
 const view = new View($('#c')), art = view.portraits(['imp', 'nez', 'cho', 'ver']);
@@ -61,6 +61,7 @@ function hud(e) {
     case 'claim': if (e.p < 0) { banner('Claim broken', e.was === 0 ? 'You dropped below the line' : `${fac(e.was).name} must start again`); return view.wait(.5); } banner(e.p === 0 ? 'You claim the sky' : `${fac(e.p).name} claims the sky`, e.p === 0 ? 'Hold your cores until the next round to win' : 'Take a core from them this round or lose', 2600); renderTop(); return view.wait(.9);
     case 'play': if (e.p !== 0) { const el = $('#show'); el.innerHTML = cardHTML(e.card, e.p); el.classList.add('on'); $('#banner').classList.remove('on'); A.play('card'); return view.wait(1).then(() => { el.classList.remove('on'); }); } A.play('card'); learn('card'); if (e.card.k === 'skyway' || s.round > 1) learn('burn'); return null;
     case 'burn': A.play('burn'); if (e.p === 0) renderSide(); return null;
+    case 'basic': if (e.p !== 0) { view.attend(e.to); return view.wait(.35).then(() => floatText(e.to, BASICS[e.b].name, '#fff')); } return null;
     case 'bag': for (let n = 0; n < e.n; n++) bag.push(e.p); renderTop(); return null;
     case 'regroup': if (e.p !== 0) { const c = S.coresOf(s, e.p)[0]; if (c) floatText(c.i, 'Regroups', '#fff'); } return view.wait(.25);
     case 'strike': {
@@ -95,11 +96,13 @@ function renderSide() {
 }
 function renderHand() {
   const h = $('#hand'), short = U.mode && !paid(); h.innerHTML = P().hand.map(c => { const staged = U.burn?.includes(c.id), can = canFuel({ k: 'play', c: c.id }); return cardHTML(c, 0, `${U.c === c.id ? 'sel' : ''} ${staged ? 'staged' : ''} ${can ? '' : 'poor'}`, 'button', `data-card="${c.id}" aria-label="${CARDS[c.k].name}, cost ${CARDS[c.k].cost}, burns for ${S.burnValue(c)} ${ENERGY[c.e].name}"`); }).join(''); h.classList.toggle('short', !!short);
-  const n = h.children.length, w = h.firstChild?.offsetWidth || 0, room = $('#middle').clientWidth - 8; h.style.setProperty('--ov', n > 1 ? Math.max(0, (n * (w + 6) - room) / (n - 1)) + 'px' : '0px');
+  $('#always').innerHTML = Object.entries(BASICS).map(([k, b]) => `<button class="card perm ${U.b === k ? 'sel' : ''} ${mine() && !s.act ? '' : 'off'}" data-basic="${k}" aria-label="${b.name}, always available"><img alt="" src="${art[k]}"><span class="cost">${b.cost || 1}</span><span class="nm">${b.name}</span></button>`).join('');
+  const n = h.children.length, w = h.firstChild?.offsetWidth || 0, room = $('#middle').clientWidth - 8 - ($('#always').parentNode.id === 'middle' ? $('#always').offsetWidth + 16 : 0); h.style.setProperty('--ov', n > 1 ? Math.max(0, (n * (w + 6) - room) / (n - 1)) + 'px' : '0px');
 }
 const cardOf = id => P().hand.find(c => c.id === id), unit = () => S.unitById(s, U.u);
 /** Is the selected card or power payable, counting the cards staged to burn? */
-function paid() { if (U.mode === 'card') return S.afford(P(), { k: 'play', c: U.c, burn: U.burn }, s); if (U.mode === 'power') return S.afford(P(), { k: 'power', u: U.u, burn: U.burn }, s); return true; }
+const basic = (to = U.armed) => ({ k: 'basic', b: U.b, to, rot: U.rot || 0, size: U.size || 2, burn: U.burn });
+function paid() { if (U.mode === 'basic') return S.afford(P(), basic(), s); if (U.mode === 'card') return S.afford(P(), { k: 'play', c: U.c, burn: U.burn }, s); if (U.mode === 'power') return S.afford(P(), { k: 'power', u: U.u, burn: U.burn }, s); return true; }
 function energyAfter() { const en = { ...P().en }; for (const id of U.burn || []) { const c = cardOf(id); en[c.e] += S.burnValue(c); } return en; }
 
 function binom(n, p, k) { let r = 0; for (let i = Math.max(0, k); i <= n; i++) { let c = 1; for (let j = 0; j < i; j++) c = c * (n - j) / (j + 1); r += c * p ** i * (1 - p) ** (n - i); } return r; }
@@ -107,7 +110,7 @@ function odds(from, to, n, mul = 1) { const x = S.thing(s, to); if (!x) return '
 function describe(i) { // text for a hex under the pointer
   const x = S.thing(s, i), t = s.tiles[i], u = S.unitAt(s, i), c = S.coreAt(s, i);
   if (u) return unitInfo(u);
-  if (x) return `<h3>${x.name}</h3><div class="stats"><span>${fac(x.o)?.name || ''}</span><span>Health <b>${x.hp}</b> of ${x.max}</span></div><p>${x.t === 'c' ? 'Break it and it joins you, island and all.' : CARDS[t.b.k].d}</p>`;
+  if (x) return `<h3>${x.name}${x.t === 'c' ? `, level ${c.lv || 1}` : ''}</h3><div class="stats"><span>${fac(x.o)?.name || ''}</span><span>Health <b>${x.hp}</b> of ${x.max}</span></div><p>${x.t === 'c' ? 'Break it and it joins you, island and all.' : CARDS[t.b.k].d}</p>`;
   if (c) return `<h3>${c.great ? 'Great core' : 'Dormant core'}</h3><p>Keep a unit beside it until the round ends to wake it for yourself. A rival beside it blocks you. Gives ${c.great ? 'both your energies' : '1 ' + ENERGY[c.t].name} each round.</p>`;
   if (t) return `<h3>${t.br ? 'Skyway' : TERRAIN[t.t]}</h3><p>${t.br ? 'Anyone can cross. Fragile.' : `${t.cov ? 'Cover: units here are harder to hit. ' : ''}${t.h ? 'High ground: easier to hit units below. ' : ''}A dynamo here makes ${ENERGY[t.t].name}.`}</p>`;
   return '';
@@ -119,13 +122,18 @@ function renderInfo() {
   if (U.mode === 'card') {
     const c = cardOf(U.c), C = CARDS[c.k], d = UNITS[C.unit], need = C.cost - S.total({ en: energyAfter() });
     h = `<h3>${C.name}${c.k === 'landrise' ? ': ' + TERRAIN[c.e] : ''}</h3>`;
-    if (d) h += `<div class="stats"><span>Health <b>${d.hp}</b></span><span>Dice <b>${d.atk}</b></span><span>Range <b>${d.rng}</b></span><span>Move <b>${d.mv}</b></span>${d.def ? `<span>Armour <b>${d.def}</b></span>` : ''}${d.fly ? '<span><b>Flies</b></span>' : ''}</div><p>${C.tg === 'summon' ? `Deploy ${d.n ? d.n + ' of them ' : ''}within 2 hexes of your core. ` : C.d + ' '}<b>${d.ab.name}</b> ${pip(d.ab.e).repeat(d.ab.c)} ${d.ab.d}</p>`; else h += `<p>${C.d}</p>`;
+    if (d) h += `<div class="stats"><span>Health <b>${d.hp}</b></span><span>Dice <b>${d.atk}</b></span><span>Range <b>${d.rng}</b></span><span>Move <b>${d.mv}</b></span>${d.def ? `<span>Armour <b>${d.def}</b></span>` : ''}${d.fly ? '<span><b>Flies</b></span>' : ''}</div><p>${C.tg === 'summon' ? `Deploy ${d.n ? d.n + ' of them ' : ''}near your cores. ` : C.d + ' '}<b>${d.ab.name}</b> ${pip(d.ab.e).repeat(d.ab.c)} ${d.ab.d}</p>`; else h += `<p>${C.d}</p>`;
     if (C.surge) h += `<p class="surge ${energyAfter()[C.surge[0]] >= C.surge[1] ? 'lit' : ''}">Surge ${pip(C.surge[0]).repeat(C.surge[1])} ${C.s}</p>`;
     const tg = S.targets(s, 0, c.k);
     if (need > 0) h += `<p class="odds">${canFuel({ k: 'play', c: c.id }) ? `Needs ${need} more energy. Tap other cards to burn them.` : 'Not enough energy, even burning your whole hand.'}</p>`;
     else if (!tg.length) h += '<p class="odds">Nowhere to use this right now.</p>'; else if (U.armed != null) h += `<p class="odds">${hint(U.armed)}</p>`; else if (tg[0] !== null) h += '<p class="odds">Pick a lit hex.</p>';
     if (need <= 0 && tg[0] === null) acts.push(['play', 'Play', 1]); if (U.armed != null && need <= 0) acts.push(['ok', 'Confirm', 1]); if (c.k === 'landrise' && need <= 0) acts.push(['rot', 'Rotate']);
     if (!c.cmd && !U.burn?.length) acts.push(['burn', `Burn for ${pip(c.e).repeat(S.burnValue(c))}`]);
+  } else if (U.mode === 'basic') {
+    const B = BASICS[U.b], cost = S.basicCost(s, 0, basic()), need = cost - S.total({ en: energyAfter() }), tg = S.basicTargets(s, 0, U.b);
+    h = `<h3>${B.name}</h3><p>${B.d}</p>`;
+    if (!tg.length) h += '<p class="odds">Nowhere to use this right now.</p>'; else if (need > 0) h += `<p class="odds">Costs ${cost}. ${canFuel(basic()) ? `Tap other cards to burn ${need} more energy.` : 'You cannot pay for that, even burning your whole hand.'}</p>`; else h += `<p class="odds">${U.armed != null ? hint(U.armed) : 'Pick a lit hex.'}</p>`;
+    if (U.armed != null && need <= 0) acts.push(['ok', 'Confirm', 1]); if (U.b === 'land') acts.push(['rot', 'Rotate'], ['size', `Size: ${U.size || 2}`]);
   } else if (U.mode === 'unit' || U.mode === 'power') {
     const u = unit(), d = S.def(u), a = d.ab; h = unitInfo(u);
     if (U.mode === 'power') { const nd = a.c - energyAfter()[a.e]; h += `<p class="odds">${nd > 0 ? `Needs ${nd} more ${ENERGY[a.e].name}. Tap matching cards to burn them.` : U.armed != null ? hint(U.armed) : S.abilTargets(s, u)[0] === null ? 'Ready.' : 'Pick a target.'}</p>`; if (nd <= 0 && S.abilTargets(s, u)[0] === null) acts.push(['power!', a.name, 1]); if (U.armed != null && nd <= 0) acts.push(['ok', 'Confirm', 1]); acts.push(['back', 'Back']); }
@@ -141,6 +149,7 @@ function renderInfo() {
 }
 /** What confirming hex i would do, in words. */
 function hint(i) {
+  if (U.mode === 'basic') { const a = basic(i), c = S.basicCost(s, 0, a), n = S.basicCells(s, 0, a).length, core = S.coreAt(s, i); return (U.b === 'up' ? `Raise this core to level ${(core.lv || 1) + 1}` : `${U.b === 'land' ? 'Raise' : 'Bridge'} ${n} hex${n === 1 ? '' : 'es'}`) + ` for ${c} energy.`; }
   if (U.mode === 'card') {
     const k = cardOf(U.c).k; if (k === 'meteor') return S.thing(s, i) ? odds(-1, i, 3) : 'Nothing stands here. The hex falls.'; if (k === 'deathray') { const u = s.units.filter(u => u.p === 0).sort((a, b) => S.dist(a.i, i) - S.dist(b.i, i))[0]; return odds(u.i, i, 5); }
     if (k === 'dishonour') return `${S.def(S.unitAt(s, i)).name} will die here.`; return { landrise: 'Raise this land.', skyway: `Build ${(S.wayCells(s, 0, i) || []).length} hexes of skyway.`, anchor: 'Found a core here.' }[k] || 'Use it here.';
@@ -158,7 +167,10 @@ function measure() { const c = $('#coach'), wide = innerWidth > 820; view.safe =
 function lights() {
   const L = []; view.select(null); U.plan = null; U.reach = null; view.preview(null); if (!mine()) { view.mark([]); return; }
   const arm = U.armed ?? (touch ? null : hover);
-  if (U.mode === 'card' && paid()) {
+  if (U.mode === 'basic') {
+    U.tg = S.basicTargets(s, 0, U.b); for (const i of U.tg) L.push({ i, c: i === arm ? '#fff4cf' : S.afford(P(), basic(i), s) ? '#8dffe0' : '#c79a6a' });
+    if (arm != null && U.tg.includes(arm) && U.b !== 'up') view.preview(S.basicCells(s, 0, basic(arm)), { t: U.b === 'land' ? S.groundFor(s, 0, arm) : 'E', br: U.b === 'bridge' }, fac(0).color);
+  } else if (U.mode === 'card' && paid()) {
     const c = cardOf(U.c), tg = S.targets(s, 0, c.k), bad = ['meteor', 'ray', 'enemy', 'tangle', 'shadow'].includes(CARDS[c.k].tg); U.tg = tg; if (tg[0] !== null) for (const i of tg) L.push({ i, c: i === arm ? '#fff4cf' : bad ? '#ff7a6b' : '#8dffe0' });
     if (arm != null && tg.includes(arm)) { if (c.k === 'landrise') view.preview(S.landCells(s, 0, arm, U.rot || 0), { t: c.e, br: false }, '#fff'); if (c.k === 'skyway') view.preview(S.wayCells(s, 0, arm), { t: c.e, br: true }, fac(0).color); if (c.k === 'anchor') view.preview(S.anchorCells(s, arm), { t: c.e, br: false }, '#fff'); }
   } else if (U.mode === 'power') { view.select(U.u); const u = unit(); U.tg = S.abilTargets(s, u); if (paid() && U.tg[0] !== null) for (const i of U.tg) L.push({ i, c: i === arm ? '#fff4cf' : ['blink', 'heal'].includes(S.def(u).ab.tg) ? '#8dffe0' : '#ff7a6b' }); if (S.def(u).ab.id === 'pull' && U.tg.includes(arm)) { const e = S.pullEnd(s, u.i, arm); L.push({ i: e, c: '#ffd257' }); } }
@@ -171,7 +183,7 @@ function lights() {
       for (const t of U.plan.keys()) L.push({ i: t, c: t === arm ? '#fff4cf' : '#ff7a6b' });
     }
   } else for (const u of s.units) if (u.p === 0 && (u.ready || u.shock)) L.push({ i: u.i, c: '#fff4cf', fill: 0 });
-  view.mark(L); const key = U.mode + (U.c || U.u) + paid(); if (U.mode && L.length && key !== U.kept) { U.kept = key; const all = L.map(l => l.i); requestAnimationFrame(() => { measure(); view.keep(all, .6); }); }
+  view.mark(L); const key = U.mode + (U.c || U.u || U.b) + (U.mode === 'basic' || paid()); if (U.mode && L.length && key !== U.kept) { U.kept = key; const all = L.map(l => l.i); requestAnimationFrame(() => { measure(); view.keep(all, .6); }); }
 }
 
 // ---- choices --------------------------------------------------------------
@@ -183,23 +195,25 @@ function tapCard(id) {
   if (U.mode && U.mode !== 'unit' && U.c !== id && !paid() && !c.cmd) { const need = U.mode === 'power' ? S.def(unit()).ab.e : null; if (need && c.e !== need) { A.play('no'); return; } U.burn = [...(U.burn || []), id]; render(); return; }
   if (s.act) return; if (U.c === id) return idle(); U = { mode: 'card', c: id, burn: [], rot: U.rot || 0 }; render();
 }
+function tapBasic(b) { A.play('tap'); if (!mine() || s.act) { $('#info').innerHTML = `<h3>${BASICS[b].name}</h3><p>${BASICS[b].d}</p>`; return; } if (U.b === b) return idle(); U = { mode: 'basic', b, burn: [], rot: 0, size: 2 }; learn('build'); render(); }
 function tapHex(i, isTouch) {
   if (!s) return; if (!mine()) { U.peek = i; if (i >= 0) renderInfo(); return; }
   const lit = legal(i); if (lit) { if (isTouch && U.armed !== i) { U.armed = i; A.play('tap'); render(); return; } return go(i); }
   const u = i >= 0 && S.unitAt(s, i); if (u && u.p === 0 && !s.act) { A.play('tap'); U = { mode: 'unit', u: u.id, burn: [] }; return render(); }
   if (s.act) return; U = { mode: null, peek: i >= 0 ? i : null }; render();
 }
-function legal(i) { if (i < 0) return false; if (U.mode === 'card' || U.mode === 'power') return paid() && U.tg?.includes(i); if (U.mode === 'unit') return U.plan?.has(i) || (U.reach && S.canStand(U.reach, i)); return false; }
+function legal(i) { if (i < 0) return false; if (U.mode === 'basic') return !!U.tg?.includes(i); if (U.mode === 'card' || U.mode === 'power') return paid() && U.tg?.includes(i); if (U.mode === 'unit') return U.plan?.has(i) || (U.reach && S.canStand(U.reach, i)); return false; }
 function go(i) {
+  if (U.mode === 'basic') { if (S.afford(P(), basic(i), s)) return commit([basic(i)]); U.armed = i; A.play('no'); return render(); }
   if (U.mode === 'card') return commit([{ k: 'play', c: U.c, to: i, rot: U.rot || 0, burn: U.burn }]); if (U.mode === 'power') return commit([{ k: 'power', u: U.u, to: i, burn: U.burn }]);
   const u = unit(), p = U.plan.get(i); if (p !== undefined) return commit([...(p !== u.i ? [{ k: 'move', u: u.id, to: p }] : []), { k: 'strike', u: u.id, to: i }]); commit([{ k: 'move', u: u.id, to: i }]);
 }
 const ACT = {
-  play: () => commit([{ k: 'play', c: U.c, to: null, burn: U.burn }]), ok: () => U.armed != null && go(U.armed), rot: () => { U.rot = ((U.rot || 0) + 1) % 6; render(); }, burn: async () => { const id = U.c; U = { mode: null }; await commit([{ k: 'burn', burn: [id] }]); },
+  play: () => commit([{ k: 'play', c: U.c, to: null, burn: U.burn }]), ok: () => U.armed != null && go(U.armed), size: () => { U.size = (U.size || 2) >= BASICS.land.max ? 1 : U.size + 1; render(); }, rot: () => { U.rot = ((U.rot || 0) + 1) % 6; render(); }, burn: async () => { const id = U.c; U = { mode: null }; await commit([{ k: 'burn', burn: [id] }]); },
   power: () => { U = { mode: 'power', u: U.u, burn: [] }; render(); }, 'power!': () => commit([{ k: 'power', u: U.u, to: null, burn: U.burn }]), back: () => { U = { mode: 'unit', u: U.u, burn: [] }; render(); }, steady: () => commit([{ k: 'steady', u: U.u }]),
 };
 function mainBtn() { if (!mine()) return; if (s.act) return commit([{ k: 'done' }]); if (U.mode) return idle(); commit([{ k: 'regroup' }]); }
-$('#hud').addEventListener('click', e => { A.wake(); const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.card) tapCard(+b.dataset.card); else if (b.dataset.act) { if (mine()) ACT[b.dataset.act](); } else if (b.id === 'main') mainBtn(); else if (b.id === 'menu') menu(); else if (b.id === 'speed') { prefs.fast = !prefs.fast; b.setAttribute('aria-pressed', prefs.fast); store('prefs', prefs); } else if (b.dataset.cam) ({ in: () => view.zoom(.8), out: () => view.zoom(1.25), turn: () => view.turn(Math.PI / 3) })[b.dataset.cam](); });
+$('#hud').addEventListener('click', e => { A.wake(); const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.basic) tapBasic(b.dataset.basic); else if (b.dataset.card) tapCard(+b.dataset.card); else if (b.dataset.act) { if (mine()) ACT[b.dataset.act](); } else if (b.id === 'main') mainBtn(); else if (b.id === 'menu') menu(); else if (b.id === 'speed') { prefs.fast = !prefs.fast; b.setAttribute('aria-pressed', prefs.fast); store('prefs', prefs); } else if (b.dataset.cam) ({ in: () => view.zoom(.8), out: () => view.zoom(1.25), turn: () => view.turn(Math.PI / 3) })[b.dataset.cam](); });
 
 // ---- pointer and keys -----------------------------------------------------
 const cv = $('#c'), ptr = new Map(); let moved = 0, pinch = 0;
@@ -214,14 +228,15 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); 
 for (const n of ['touchstart', 'touchmove']) cv.addEventListener(n, e => e.preventDefault(), { passive: false }); addEventListener('gesturestart', e => e.preventDefault());
 addEventListener('keydown', e => {
   if ($('#hud').hidden || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase(); if ($('#ui').innerHTML) { if (k === 'escape' && $('#ui .menu')) $('#ui').innerHTML = ''; return; }
-  if (k === 'q') view.turn(-Math.PI / 6); else if (k === 'e') view.turn(Math.PI / 6); else if (k === 'escape') { if (U.mode && !s.act) idle(); else if (U.mode === 'power') ACT.back(); else menu(); } else if (k === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!U.mode || s.act) mainBtn(); } else if (k === 'r' && mine() && U.mode === 'card') ACT.rot(); else if (k >= '1' && k <= '9') { const c = P().hand[+k - 1]; if (c) tapCard(c.id); }
+  if (k === 'q') view.turn(-Math.PI / 6); else if (k === 'e') view.turn(Math.PI / 6); else if (k === 'escape') { if (U.mode && !s.act) idle(); else if (U.mode === 'power') ACT.back(); else menu(); } else if (k === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!U.mode || s.act) mainBtn(); } else if (k === 'r' && mine() && (U.mode === 'card' || U.mode === 'basic')) ACT.rot(); else if (k === 'b') tapBasic('bridge'); else if (k === 'l') tapBasic('land'); else if (k === 'u') tapBasic('up'); else if (k >= '1' && k <= '9') { const c = P().hand[+k - 1]; if (c) tapCard(c.id); }
 });
 
 // ---- first-match coaching -------------------------------------------------
 const TIPS = [
   ['unit', () => mine() && !U.mode, 'Your token came out of the bag, so you get one action. Pick your commander, the big one on the lit base.'],
   ['move', () => mine() && U.mode === 'unit', 'Lit hexes are in reach. Red marks something you can strike. Head for the gap that faces the centre.'],
-  ['card', () => mine() && !U.mode && s.tokens > 1, 'Now try a card. Skyway bridges the void to the next island. Every card also burns for the coloured energy at its corner.'],
+  ['build', () => mine() && !U.mode && s.tokens > 1, 'Bridge, Raise land and Upgrade core are yours every turn and never run out. Bridge the gap to the next island for 1 energy a hex. Short of energy? Tap cards in your hand to burn them.'],
+  ['card', () => mine() && !U.mode && s.tokens > 1, 'Now try a card. Each also burns for the coloured energy at its corner.'],
   ['burn', () => mine() && U.mode === 'card' && !paid(), 'You are short. Tap other cards to burn them, and the targets light up once you can pay. Your hand refills to 5 each round.'],
   ['wake', () => mine() && !U.mode && s.round >= 2, 'Grey cores belong to nobody. Keep a unit beside one until the round ends and it wakes for you. You deploy units near cores, and every 2 more cores add a token to the bag.'],
   ['claim', () => mine() && !U.mode && (s.claim >= 0 || s.round >= 4), 'Start a round with enough cores and you claim the sky. Keep them for the full round and you win. Rivals can too, so watch the counts at the top.'],
@@ -232,10 +247,10 @@ function coach() { const el = $('#coach'); if (tip && !tip[1]()) { if (tip[0] ==
 
 // ---- screens --------------------------------------------------------------
 const HOW = `<h3>Tokens</h3><p>Everyone's tokens go in one bag. When yours is drawn, take one action: play a card, activate a unit, or regroup to draw a card. The bag refills when it is empty. You put in 4 tokens, plus 1 for every 2 cores beyond your first.</p>
-<h3>Energy</h3><p>Cores and dynamos make energy each round. Burn any card, at any time in your action, for the colour at its corner. Cards take any mix. Paying part of the cost in the surge colour adds the surge effect. Unit powers need their own colour.</p>
+<h3>Energy</h3><p>Cores and dynamos make energy each round. Burn any card, at any time in your action, for the colour at its corner. Bridge, Raise land and Upgrade core are always there and never run out. Bridges and land cost 1 energy a hex. Cards take any mix. Paying part of the cost in the surge colour adds the surge effect. Unit powers need their own colour.</p>
 <h3>Fighting</h3><p>A unit moves, then strikes or uses its power, once a round. Each die that shows 4 or more does 1 damage. Armour and cover each make that 1 harder, high ground 1 easier. Units roll 2 extra dice against cores. A unit that destroys something or takes a core by striking becomes a veteran, up to twice: 1 more die, 1 more health, and all wounds healed. Shocked units cannot act until you spend a token on them.</p>
-<h3>Land</h3><p>Units deploy within 2 hexes of your cores. A grey core wakes for whoever has the only units beside it when the round ends. Break an enemy core to take it with its whole island. A unit left over the void falls unless it can fly. A fallen commander returns to hand.</p>
-<h3>Winning</h3><p>Start a round holding 6 cores (5 with two rivals) and you claim the sky. Still hold them when the next round starts and you win. Cores you found with a Horizon Anchor count. Drop below the line at any moment and the claim breaks. You also win by being the last commander with a core.</p>`;
+<h3>Land</h3><p>Units deploy within 2 hexes of your cores, or further from upgraded ones. A grey core wakes for whoever has the only units beside it when the round ends. Break an enemy core to take it with its whole island. A unit left over the void falls unless it can fly. A fallen commander returns to hand.</p>
+<h3>Winning</h3><p>Start a round holding 7 cores (6 with two rivals) and you claim the sky. Still hold them when the next round starts and you win. Cores you found with a Horizon Anchor count. Drop below the line at any moment and the claim breaks. You also win by being the last commander with a core.</p>`;
 function overlay(html, cls = 'menu') { $('#ui').innerHTML = `<div class="screen ${cls}"><div class="panel">${html}</div></div>`; return $('#ui'); }
 function menu() {
   const u = overlay(`<h2>Paused</h2><div class="row"><button class="btn go" data-m="back">Resume</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="snd">Sound: ${A.audio.on ? 'on' : 'off'}</button><button class="btn" data-m="fast">Rivals: ${prefs.fast ? 'fast' : 'normal'}</button><button class="btn" data-m="quit">Leave match</button></div><p>Your match is saved after every action.</p><p><b>${fac(0).name}.</b> ${fac(0).trait}</p>`);
@@ -256,6 +271,9 @@ function title() {
   const mark = () => { for (const b of u.querySelectorAll('[data-f]')) b.setAttribute('aria-pressed', b.dataset.f === prefs.f); for (const b of u.querySelectorAll('[data-r]')) b.setAttribute('aria-pressed', +b.dataset.r === prefs.rivals); for (const b of u.querySelectorAll('[data-l]')) b.setAttribute('aria-pressed', +b.dataset.l === prefs.level); const f = FACTIONS[prefs.f]; $('#fline').innerHTML = `${f.line} <b>${f.trait}</b>`; }; mark();
   u.onclick = e => { A.wake(); const b = e.target.closest('button'); if (!b) return; A.play('tap'); const { f, r, l, m } = b.dataset; if (f) prefs.f = f; if (r) prefs.rivals = +r; if (l) prefs.level = +l; if (m === 'go') return begin(); if (m === 'resume') return start(save); if (m === 'how') { overlay(`<h2>How to play</h2>${HOW}<div class="row"><button class="btn go" data-m="t">Back</button></div>`, ''); return; } if (m === 't') return title(); store('prefs', prefs); mark(); };
 }
+
+// The permanent cards sit beside the hand, or up the left edge on smaller screens.
+const narrow = matchMedia('(max-width:1120px)'), seat = () => { (narrow.matches ? $('#mid') : $('#middle')).prepend($('#always')); if (s) renderHand(); }; narrow.addEventListener('change', seat); seat();
 
 // ---- loop -----------------------------------------------------------------
 let last = performance.now();
