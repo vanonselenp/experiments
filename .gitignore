@@ -9,3 +9,6 @@
 # Logs / scratch
 *.log
 scratch/
+
+# Parallel checkouts
+.claude/worktrees/

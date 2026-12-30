@@ -2,7 +2,7 @@
 
 Run `./serve.sh` and open http://localhost:8000/ or
 `http://<tailscale-hostname>:8000/` on a phone. The server listens on all
-interfaces. Service workers need localhost or HTTPS; use the live HTTPS site
+interfaces. Pass a port to run several worktrees at once: `./serve.sh 8001`. Service workers need localhost or HTTPS; use the live HTTPS site
 for phone installation and offline tests.
 
 ## Add an experiment
