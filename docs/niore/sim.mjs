@@ -14,11 +14,11 @@ export const KINDS = {
   turbine:   {name:'Turbine', size:1, cost:[8,6,0], h:.2, bury:1.4, solid:1, use:0, secs:2, text:'Turns wind into power. Surges in storms. Dunes and walls upwind weaken it.'},
   kiln:      {name:'Kiln', size:2, cost:[10,4,0], h:1.1, bury:.8, solid:1, use:1, secs:3, text:'Fires 2 sand into 1 brick. Carriers bring the sand and take the brick away, so keep it near a depot.'},
   wall:      {name:'Wall', size:1, cost:[2,0,0], h:1.7, bury:9, solid:1, use:0, secs:.35, text:'Quick shelter. Stops sand only until the drift reaches its top, so clear it or grow a dune with fences.'},
-  pave:      {name:'Paving', size:1, cost:[1,0,0], h:0, bury:9, solid:0, use:0, secs:.2, text:'A road. Carriers move nearly twice as fast on it, and sand skates across.'},
+road:      {name:'Road', size:1, cost:[0,0,0], h:0, bury:9, solid:0, use:0, secs:1, text:'Sand, packed and set. Draw it freehand, or tap a building to connect it. Carries power and water underneath, and carriers move nearly twice as fast on top.'},
   depot:     {name:'Depot', size:2, cost:[12,8,0], h:.9, bury:.9, solid:1, use:.4, secs:4, text:'Two drones dig out buried structures, then bring sand and scrap here. Carriers take it onward.'},
   smelter:   {name:'Smelter', size:2, cost:[14,0,0], h:1.2, bury:.8, solid:1, use:1, secs:3, text:'Melts 3 scrap into 2 metal. Scrap comes from wrecks and sifters.'},
   yard:      {name:'Storehouse', size:2, cost:[16,2,0], h:.9, bury:.9, solid:1, use:0, secs:3, text:'Central storage with a porter of its own. Shortens every trip near it.'},
-  relay:     {name:'Relay', size:1, cost:[3,1,0], h:.1, bury:1.8, solid:1, use:0, secs:1, text:'Carries power and water 12 tiles. Everything else links across 6.'},
+  relay:     {name:'Relay', size:1, cost:[3,1,0], h:.1, bury:1.8, solid:1, use:0, secs:1, text:'Carries power and water 12 tiles through the air, where a road is not worth laying.'},
   condenser: {name:'Condenser', size:1, cost:[8,5,0], h:.8, bury:.7, solid:1, use:.5, secs:2.5, text:'Draws water from the air. Works twice as well at night.'},
   irrigator: {name:'Irrigator', size:1, cost:[8,3,0], h:.2, bury:.5, solid:0, use:.2, secs:2, text:'Sows and waters land within 4 tiles. Roots lock the sand in place.'},
   plant:     {name:'Saltbush', size:1, cost:[0,0,4], h:0, bury:9, solid:0, use:0, secs:.35, text:'A hardy seedling. Slow without an irrigator, but it survives. Plant lines to break the wind.'},
@@ -35,7 +35,7 @@ export const KINDS = {
 // The build menu, by what you are trying to do
 export const GROUPS = {
   make:   {name:'Make', kinds:['kiln','smelter','sifter','turbine','solar','battery']},
-  move:   {name:'Move', kinds:['depot','yard','pave','relay']},
+  move:   {name:'Move', kinds:['depot','yard','road','relay']},
   shelter:{name:'Shelter', kinds:['wall','fence','straw']},
   water:  {name:'Water', kinds:['condenser','irrigator','plant','moon','drill']},
   people: {name:'People', kinds:['habitat','study']},
@@ -49,7 +49,7 @@ export const TECHS = {
   straw: {name:'Straw grids', cost:5, text:'Unlocks the Straw grid. Turns open sand green, far from any irrigator.',
     task:'Lay 8 straw grids on open sand and watch them seed', now:g=>[g.stats.strawed||0,8]},
   carts: {name:'Handcarts', cost:8, text:'Everyone, porters included, carries twice as much per trip.',
-    task:'Pave a road of 10 tiles between a depot and a kiln', now:g=>[g.stats.paved||0,10]},
+    task:'Draw a road of 10 tiles between a depot and a kiln', now:g=>[g.stats.paved||0,10]},
   sifter:{name:'Magnet sifting', cost:8, text:'Unlocks the Sifter. Scrap from the wind, so metal never runs out.',
     task:'Put a sifter in open, sandy wind', now:g=>[built(g,'sifter'),1]},
   moons: {name:'Linked half-moons', cost:10, text:'Half-moons feed twice as much water into the ground.',
@@ -68,7 +68,7 @@ export function learn(g,k){
 }
 export const GOALS = [
   {text:'Stop beside the dunes to scoop 20 sand', now:g=>[g.stats.scooped,20], gives:['kiln','turbine']},
-  {text:'Build a kiln and turbine, then drive sand to the kiln. Fire 10 brick', now:g=>[count(g,'turbine')?g.stats.brick:min(9,g.stats.brick),10], gives:['wall','pave','depot','smelter']},
+  {text:'Build a kiln and turbine, then drive sand to the kiln. Fire 10 brick', now:g=>[count(g,'turbine')?g.stats.brick:min(9,g.stats.brick),10], gives:['wall','road','depot','smelter']},
   {text:'Build a depot near the kiln so drones can gather', now:g=>[count(g,'depot'),1], gives:['yard']},
   {text:'Build a smelter. Melt wreck scrap into 10 metal', now:g=>[g.stats.metal,10], gives:['condenser','irrigator','plant','relay']},
   {text:'Condense water and irrigate. Grow 20 green tiles', now:g=>[g.greens,20], gives:['moon','solar','battery','habitat']},
@@ -103,7 +103,7 @@ const eats = (b,q) => b.k==='kiln'&&q==='sand'||b.k==='smelter'&&q==='scrap'||b.
 const gives = (b,q) => has(b,q)>0&&!eats(b,q)
 export const cargo = h => GOODS.reduce((n,q)=>n+(h[q]||0),0)
 const cost = (k,q) => KINDS[k].cost[COST[q]]||0
-const lacks = (p,q) => max(0,cost(p.k,q)-(p.got[q]||0))
+const lacks = (p,q) => max(0,(p.k==='road'?(q==='sand'?p.sand:0):cost(p.k,q))-(p.got[q]||0))
 // A fence can climb once caught and carried sand together fill it
 export const ripe = f => f.k==='fence'&&f.lvl<DUNE&&f.sand/UNIT+has(f,'sand')>=5.5
 export const ready = p => GOODS.every(q=>lacks(p,q)<=.001)
@@ -113,6 +113,7 @@ export function tally(g){
 }
 // Put goods straight into the Hearth: refunds and tests
 export function grant(g,o){const c=g.buildings[0];for(const q in o)c.store[q]=has(c,q)+o[q];tally(g)}
+export const planTiles = p => p.tiles||tiles(p.k,p.x,p.y)
 export const height = (g,i) => g.floor[i]+g.sand[i]
 export function rnd(g){
   let t=g.seed=(g.seed+0x6D2B79F5)|0
@@ -243,7 +244,7 @@ function take(g,i,units){
 export function create(seed=7){
   const g={v:1,seed,t:0,frame:0,gust:0,debt:0,next:1,goal:0,won:false,
     floor:new Float32Array(N),sand:new Float32Array(N),rock:new Float32Array(N),green:new Float32Array(N),straw:new Float32Array(N),aqua:new Float32Array(N).fill(.32),
-    paved:new Uint8Array(N),wrecks:[],cisterns:[],buildings:[],plans:[],drones:[],hands:[],techs:[],tried:[],events:[],
+    paved:new Uint8Array(N),slab:new Uint8Array(N),roads:[],wrecks:[],cisterns:[],buildings:[],plans:[],drones:[],hands:[],techs:[],tried:[],events:[],
     agent:{x:HOME,y:HOME+3,vx:0,vy:0,a:0,ix:0,iy:0,idle:0,act:null,stuck:0,hold:{}},
     res:{sand:0,brick:0,scrap:0,metal:0,straw:0,water:30,power:20,ideas:0},table:32,rain:0,
     wind:.35,wa:.5,wx:1,wy:0,storm:{n:1,at:170,dur:32,a:.9,power:.95},
@@ -269,7 +270,7 @@ export function create(seed=7){
     put(x,y,1)
     g.cisterns.push({x,y,on:false,woke:false,linked:false})
   }
-  yield_=(x,y)=>{const i=id(x,y);g.rock[i]=1.25;g.paved[i]=1}
+  yield_=(x,y)=>{const i=id(x,y);g.rock[i]=1.25;if(abs(x-HOME)+abs(y-HOME)<=6)g.paved[i]=g.slab[i]=1}
   put(HOME,HOME,4)
   for(let i=0;i<N;i++)g.floor[i]=g.rock[i]
   index(g)
@@ -301,7 +302,7 @@ function wreck(g,x,y,metal){
 function scatter(g,near){
   const x=5+floor(rnd(g)*(W-10)),y=5+floor(rnd(g)*(W-10)),i=id(x,y)
   if(hypot(x-HOME,y-HOME)<near||g.occ[i]||g.green[i]>.1||g.paved[i]||g.wrecks.some(w=>hypot(w.x-x,w.y-y)<7)||
-    g.plans.some(p=>tiles(p.k,p.x,p.y).includes(i)))return null
+    g.plans.some(p=>planTiles(p).includes(i)))return null
   return wreck(g,x,y,30+floor(rnd(g)*30))&&g.wrecks.at(-1)
 }
 export function index(g){
@@ -321,13 +322,26 @@ export function link(g){
   g.links=[]
   const core=g.buildings[0];core.linked=true
   const open=[{b:core,p:mid(core),r:LINK+1.5}],left=new Set(nodes)
+  // Pipes and cables run under the paving: whatever it joins is linked without a wire
+  const spread=a=>{
+    const q=a.b?tiles(a.b.k,a.b.x,a.b.y):[],own=n=>n.b&&tiles(n.b.k,n.b.x,n.b.y)
+    if(!q.length)return
+    for(const i of q)wet.add(i)
+    for(let n=0;n<q.length;n++)for(let k=0;k<8;k+=2){
+      const j=id(q[n]%W+SIDES[k],floor(q[n]/W)+SIDES[k+1]),o=g.occ[j]
+      if(wet.has(j)||!(g.paved[j]&&o===0||o>0&&!PASSIVE.includes(kindAt(g,j))))continue
+      wet.add(j);q.push(j)
+    }
+    for(const n of [...left])if(n.b&&own(n).some(i=>wet.has(i))){left.delete(n);n.b.linked=true;open.push(n)}
+  },wet=new Set()
+  spread(open[0])
   while(open.length){
     const a=open.shift()
     if(a.c&&!a.c.on)continue
     for(const n of [...left].sort((p,q)=>hypot(p.p[0]-a.p[0],p.p[1]-a.p[1])-hypot(q.p[0]-a.p[0],q.p[1]-a.p[1]))){
       if(hypot(n.p[0]-a.p[0],n.p[1]-a.p[1])>max(a.r,n.r))continue
       left.delete(n);open.push(n)
-      if(n.b)n.b.linked=true;else n.c.linked=true
+      if(n.b){n.b.linked=true;spread(n)}else n.c.linked=true
       g.links.push([a.p[0],a.p[1],a.b?.k||'cistern',n.p[0],n.p[1],n.b?.k||'cistern'])
     }
   }
@@ -350,10 +364,9 @@ export function why(g,k,x,y,ignore=null){
     if(o===-3)return 'Old Cistern'
     if(o>0)return 'Occupied'
     if(k==='straw'&&(g.paved[i]||g.straw[i]>.4))return g.paved[i]?'Straw needs open sand':'Already covered'
-    if(k==='pave'&&g.paved[i])return 'Already paved'
     if(k==='plant'&&g.paved[i])return 'Plants need open ground'
     if(k==='plant'&&g.green[i]>.04)return 'Already growing'
-    for(const p of g.plans)if(p!==ignore&&tiles(p.k,p.x,p.y).includes(i))return 'Already planned'
+    for(const p of g.plans)if(p!==ignore&&p.k!=='road'&&tiles(p.k,p.x,p.y).includes(i))return 'Already planned'
   }
   return ''
 }
@@ -363,7 +376,7 @@ export function plan(g,k,x,y){
 }
 export const afford = (g,k) => GOODS.every(q=>g.res[q]>=cost(k,q))&&g.res.water>=KINDS[k].cost[2]
 export function erase(g,x,y){
-  const i=id(x,y),n=g.plans.findIndex(p=>tiles(p.k,p.x,p.y).includes(i))
+  const i=id(x,y),n=g.plans.findLastIndex(p=>planTiles(p).includes(i))
   if(n>=0){grant(g,g.plans[n].got);g.plans.splice(n,1);return true}
   const b=g.occ[i]>0&&g.byId.get(g.occ[i])
   if(b){
@@ -371,22 +384,134 @@ export function erase(g,x,y){
     const back={...b.store};for(const q of GOODS)back[q]=(back[q]||0)+cost(b.k,q)
     grant(g,back);g.res.water+=KINDS[b.k].cost[2]
     g.buildings.splice(g.buildings.indexOf(b),1);g.drones=g.drones.filter(d=>d.home!==b.id);g.hands=g.hands.filter(w=>w.home!==b.id||(w.n&&grant(g,{[w.good]:w.n}),false))
-    index(g);for(const j of tiles(b.k,b.x,b.y))loosen(g,j)
+    index(g);surface(g);for(const j of tiles(b.k,b.x,b.y))loosen(g,j)
     link(g);return true
   }
   if(g.straw[i]>0){g.straw[i]=0;return true}
-  if(g.paved[i]&&g.rock[i]<1){g.paved[i]=0;grant(g,{brick:1});loosen(g,i);g.rev++;return true}
+  const w=g.roads.findLastIndex(w=>w.tiles.includes(i))
+  if(w>=0){grant(g,{sand:g.roads[w].sand});g.roads.splice(w,1);surface(g);link(g);return true}
+  if(g.slab[i]&&g.rock[i]<1){g.slab[i]=0;grant(g,{brick:1});surface(g);g.rev++;return true}
   return false
 }
+// ───────────── Paving: curved roads, and the pad each building stands on ─────────────
+// Which buildings lay a working yard around themselves, not only a footing
+const YARD=['kiln','smelter','depot','yard','habitat','study','drill']
+const JOINS=[...YARD,'sifter']
+// Paving is whatever the home slab, pads and roads together cover. What falls out turns back to sand.
+function surface(g){
+  const was=g.paved,now=g.slab.slice()
+  for(const b of g.buildings)for(const i of b.apron||[])now[i]=1
+  for(const w of g.roads)for(const i of w.tiles)now[i]=1
+  g.paved=now
+  for(let i=0;i<N;i++)if(was[i]&&!now[i])loosen(g,i)
+}
+// Cut and fill to a level. The difference comes from, or returns to, the desert.
+function grade(g,i,h){const old=height(g,i);g.floor[i]=max(h,g.rock[i]);g.sand[i]=0;g.debt+=old-g.floor[i];g.green[i]=0;g.straw[i]=0}
+function apron(g,b,cut=true){
+  const t=KINDS[b.k].size,h=g.floor[id(b.x,b.y)];b.apron=[]
+  for(let y=-1;y<=t;y++)for(let x=-1;x<=t;x++){
+    // Rounded: the corners stay sand
+    if((x<0||x>=t)&&(y<0||y>=t))continue
+    const i=id(b.x+x,b.y+y)
+    if(g.occ[i]||g.rock[i]>1||g.green[i]>.3)continue
+    b.apron.push(i);if(cut&&!g.paved[i])grade(g,i,h)
+  }
+}
+const bilerp=(g,x,y)=>{const a=floor(x),b=floor(y),u=x-a,v=y-b,h=(i,j)=>height(g,id(a+i,b+j));return (h(0,0)*(1-u)+h(1,0)*u)*(1-v)+(h(0,1)*(1-u)+h(1,1)*u)*v}
+const lengthOf=pts=>pts.reduce((n,p,i)=>i?n+hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]):0,0)
+function resample(pts,gap){
+  const total=lengthOf(pts),n=max(2,round(total/gap)),out=[pts[0]];let k=1,at=0
+  for(let m=1;m<n;m++){
+    const want=total*m/n
+    for(;k<pts.length-1;k++){const d=hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);if(at+d>=want)break;at+=d}
+    const d=hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1])||1,t=clamp((want-at)/d,0,1)
+    out.push([pts[k-1][0]+(pts[k][0]-pts[k-1][0])*t,pts[k-1][1]+(pts[k][1]-pts[k-1][1])*t])
+  }
+  out.push(pts.at(-1));return out
+}
+const standing=(g,x,y)=>g.buildings.find(b=>{const [cx,cy]=mid(b);return b.k!=='wall'&&b.k!=='fence'&&hypot(cx-x,cy-y)<KINDS[b.k].size/2+.9})
+// Turn a rough stroke into a road: rounded, leaning away from steep sand and around obstacles
+export function shape(g,raw){
+  const ends=[raw[0],raw.at(-1)].map(([x,y])=>{const b=standing(g,x,y);return b?mid(b):[x,y]})
+  let pts=resample([ends[0],...raw.slice(1,-1),ends[1]],1.1)
+  const own=ends.map(e=>standing(g,...e)),n=pts.length-1,span=hypot(ends[1][0]-ends[0][0],ends[1][1]-ends[0][1])
+  // A ruler-straight stroke gets a gentle bow. Nothing out here runs dead straight.
+  if(span>3&&lengthOf(pts)<span*1.03){
+    const nx=-(ends[1][1]-ends[0][1])/span,ny=(ends[1][0]-ends[0][0])/span,side=hash(round(ends[0][0]*7+ends[1][1]*13))<.5?-1:1,bow=side*min(1.5,span*.075)
+    pts=pts.map(([x,y],i)=>{const s=sin(PI*i/n)*bow;return [x+nx*s,y+ny*s]})
+  }
+  const home=pts.map(p=>[...p])
+  const trouble=(x,y)=>{
+    const i=id(round(x),round(y)),o=g.occ[i]
+    if(o===-1||o===-2||o===-3)return 5
+    if(o>0){const b=g.byId.get(o);if(!own.includes(b))return 5}
+    return 0
+  }
+  for(let pass=0;pass<40;pass++){
+    const next=pts.map(p=>[...p])
+    for(let i=1;i<n;i++){
+      const [x,y]=pts[i],[ax,ay]=pts[i-1],[bx,by]=pts[i+1],q=hypot(bx-ax,by-ay)||1,nx=-(by-ay)/q,ny=(bx-ax)/q
+      const level=(bilerp(g,ax,ay)+bilerp(g,bx,by))/2,cost=s=>trouble(x+nx*s,y+ny*s)+trouble(x+nx*s*1.7,y+ny*s*1.7)*.5+abs(bilerp(g,x+nx*s,y+ny*s)-level)*.6
+      const push=clamp(cost(-.7)-cost(.7),-1,1)*.16
+      next[i]=[x+((ax+bx)/2-x)*.38+(home[i][0]-x)*.03+nx*push,y+((ay+by)/2-y)*.38+(home[i][1]-y)*.03+ny*push]
+    }
+    pts=next
+  }
+  return pts
+}
+// Tiles under a curve, leaving out what is built on or already paved
+function under(g,pts){
+  const set=new Set(),fine=resample(pts,.3)
+  for(const [x,y] of fine)for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+    const tx=round(x)+i,ty=round(y)+j;if(hypot(tx-x,ty-y)<.78)set.add(id(tx,ty))
+  }
+  return [...set]
+}
+// What a drawn road would be: its curve, price, and anything in the way
+export function survey(g,raw){
+  const pts=shape(g,raw),all=under(g,pts),open=all.filter(i=>g.occ[i]===0&&!g.paved[i])
+  const bad=all.some(i=>g.occ[i]===-1||g.occ[i]===-3)?'Solid rock in the way':all.some(i=>g.occ[i]===-2)?'A wreck is in the way':pts.some(([x,y])=>x<3||y<3||x>W-4||y>W-4)?'Too far into the desert':!open.length?'Already paved':''
+  return {pts,bad,sand:open.length*2,length:open.length}
+}
+// Roads are laid in short stretches, so building follows the line
+export function draw(g,raw){
+  const {pts,bad}=survey(g,raw);if(bad)return bad
+  const fine=resample(pts,.55),step=9,taken=new Set(g.plans.flatMap(p=>p.k==='road'?p.tiles:[]))
+  for(let a=0;a<fine.length-1;a+=step){
+    let b=min(fine.length-1,a+step);if(fine.length-1-b<4)b=fine.length-1
+    const part=fine.slice(a,b+1).map(p=>p.map(v=>round(v*100)/100)),ids=under(g,part).filter(i=>g.occ[i]===0&&!g.paved[i]&&!taken.has(i))
+    ids.forEach(i=>taken.add(i))
+    const m=part[part.length>>1]
+    g.plans.push({id:g.next++,k:'road',x:round(m[0]),y:round(m[1]),pts:part,tiles:ids,sand:ids.length*2,p:0,got:{}})
+    if(b===fine.length-1)break
+  }
+  return ''
+}
+// Connect a building to the nearest paving that is not its own
+export function connect(g,b,far=11){
+  const own=new Set([...(b.apron||[]),...tiles(b.k,b.x,b.y)]),[cx,cy]=mid(b),size=KINDS[b.k].size
+  const planned=new Set(g.plans.flatMap(p=>p.k==='road'?p.tiles:[]))
+  let best=-1,bd=far
+  for(let i=0;i<N;i++)if((g.paved[i]||planned.has(i))&&!own.has(i)&&!(g.occ[i]>0)){const d=hypot(i%W-cx,floor(i/W)-cy);if(d<bd){bd=d;best=i}}
+  if(best<0||bd<size/2+1.3)return best<0?'No paving near enough. Draw a road instead':'Already connected'
+  const tx=best%W,ty=floor(best/W),way=path(g,cx,cy,tx,ty,.4),last=way.at(-1)
+  return draw(g,[[cx,cy],...(last&&hypot(last[0]-tx,last[1]-ty)<1?way:[[tx,ty]])])
+}
 function finish(g,p){
+  if(p.k==='road'){
+    const ids=p.tiles.filter(i=>g.occ[i]===0),h=ids.map(i=>{let s=0,n=0;for(const j of ids)if(hypot(i%W-j%W,floor(i/W)-floor(j/W))<1.9){s+=height(g,j);n++}return s/n})
+    ids.forEach((i,n)=>{if(!g.paved[i])grade(g,i,h[n])})
+    g.roads.push({pts:p.pts,tiles:ids,sand:p.sand});surface(g)
+    g.stats.paved=(g.stats.paved||0)+ids.length;for(const i of ids)settle(g,i)
+    link(g);say(g,'built','road',p.x,p.y);return
+  }
   const ids=tiles(p.k,p.x,p.y)
   if(p.k==='straw'){g.straw[ids[0]]=1;g.stats.strawed=(g.stats.strawed||0)+1;say(g,'built','straw',p.x,p.y);return}
   lock(g,ids);for(const i of ids)g.straw[i]=0
   if(p.k==='plant'){g.green[ids[0]]=.12}
   else {
     for(const i of ids)g.green[i]=0
-    if(p.k==='pave'){g.paved[ids[0]]=1;g.stats.paved=(g.stats.paved||0)+1}
-    else {
+    {
       const b={id:g.next++,k:p.k,x:p.x,y:p.y,eff:1,ok:0,note:''}
       if(p.k==='habitat')b.folk=0
       if(HOLD[p.k])b.store={}
@@ -395,6 +520,8 @@ function finish(g,p){
       g.buildings.push(b)
       if(p.k==='depot')for(let n=0;n<2;n++){const [x,y]=mid(b);g.drones.push({home:b.id,n,x,y,s:'rest',t:n*.7,load:0,what:'sand'})}
       index(g)
+      if(YARD.includes(b.k)){apron(g,b);surface(g);for(const i of b.apron)settle(g,i)}
+      if(JOINS.includes(b.k))connect(g,b)
     }
   }
   for(const i of ids)settle(g,i)
@@ -479,7 +606,7 @@ const nearestB = (g,a,ok) => {let t=null,bd=1e9;for(const b of g.buildings)if(ok
 const dropFor = (g,a,q) => nearestB(g,a,b=>eats(b,q)&&b.k!=='fence'&&room(b,q)>6)||nearestB(g,a,b=>!eats(b,q)&&HOLD[b.k]?.[q]&&(isStore(b)||b.k==='depot')&&room(b,q)>1)
 const wanted = (g,q) => g.plans.reduce((n,p)=>n+lacks(p,q),0)
 function intent(g,a){
-  const h=a.hold,free=ROVER-cargo(h),list=g.plans.map(p=>{const [x,y]=mid(p);return {p,x,y,d:hypot(x-a.x,y-a.y),near:REACH-.3}}).sort((m,n)=>m.d-n.d).slice(0,10)
+  const h=a.hold,free=ROVER-cargo(h),list=g.plans.map(p=>{const [x,y]=mid(p);return {p,x,y,d:hypot(x-a.x,y-a.y)+(p.k==='road'?25:0),near:REACH-.3}}).sort((m,n)=>m.d-n.d).slice(0,10)
   for(const t of list){
     if(g.res.water<KINDS[t.p.k].cost[2])continue
     if(ready(t.p)||GOODS.some(q=>lacks(t.p,q)>0&&(h[q]||0)>0))return t
@@ -670,7 +797,7 @@ function economy(g,dt){
     b.sand=s/ids.length
     b.eff=clamp(1.25-b.sand/k.bury*1.25,0,1)
     b.ok=b.linked&&b.eff>0;b.run=0
-    b.note=!b.linked&&b.k!=='wall'?'Not linked. Build closer or add a relay':b.eff<=0?'Buried. Stand beside it to dig it out':b.eff<1?'Drifting under':''
+    b.note=!b.linked&&b.k!=='wall'?'Not linked. Connect it with a road or a relay':b.eff<=0?'Buried. Stand beside it to dig it out':b.eff<1?'Drifting under':''
     if(!b.ok)continue
     if(b.k==='turbine'){
       b.lee=shaded(g,id(b.x,b.y),1.1)
@@ -851,9 +978,9 @@ function errandFor(g,w){
     for(const q of GOODS){
       const need=lacks(p,q)-(booked['p'+p.id+q]||0)
       // Fill the arms: neighbouring plans want the same thing
-      if(need>0)fetch(32,{p:p.id},at,q,max(need,min(full,sites.reduce((n,s)=>n+(dist(s.at,...at)<9?lacks(s.p,q):0),0))),1)
+      if(need>0)fetch(p.k==='road'?20:32,{p:p.id},at,q,max(need,min(full,sites.reduce((n,s)=>n+(dist(s.at,...at)<9?lacks(s.p,q):0),0))),1)
     }
-    if(!w.bot&&ready(p)&&!busy.has(id(p.x,p.y)))offer(34-dist(at,w.x,w.y)*.5,{job:'build',s:'go',to:{p:p.id},tx:p.x,ty:p.y})
+    if(!w.bot&&ready(p)&&!busy.has(id(p.x,p.y)))offer((p.k==='road'?24:34)-dist(at,w.x,w.y)*.5,{job:'build',s:'go',to:{p:p.id},tx:p.x,ty:p.y})
   }
   for(const b of g.buildings){
     const at=mid(b)
@@ -889,8 +1016,8 @@ function walk(g,w,x,y,stop,v){
   const d=hypot(x-w.x,y-w.y)
   if(d<=stop)return true
   if(!w.way||w.goal!==id(round(x),round(y))){w.way=path(g,w.x,w.y,x,y,stop);w.goal=id(round(x),round(y))}
-  while(w.way.length&&hypot(w.way[0][0]-w.x,w.way[0][1]-w.y)<.3)w.way.shift()
-  const [tx,ty]=w.way[0]||[x,y],q=hypot(tx-w.x,ty-w.y)||1,k=min(v,q)
+  while(w.way.length&&hypot(w.way[0][0]-w.x,w.way[0][1]-w.y)<.65)w.way.shift()
+  const [u,v2]=w.way[0]||[x,y],[m,n]=w.way[1]||[u,v2],tx=(u*2+m)/3,ty=(v2*2+n)/3,q=hypot(tx-w.x,ty-w.y)||1,k=min(v,q)
   w.x+=(tx-w.x)/q*k;w.y+=(ty-w.y)/q*k
   return false
 }
@@ -1029,7 +1156,7 @@ function seep(g){
   g.aqua=b
 }
 function sow(g,i){
-  if(g.occ[i]||g.paved[i]||g.green[i]>0||g.rock[i]>1||g.plans.some(p=>tiles(p.k,p.x,p.y).includes(i)))return
+  if(g.occ[i]||g.paved[i]||g.green[i]>0||g.rock[i]>1||g.plans.some(p=>planTiles(p).includes(i)))return
   lock(g,[i]);g.green[i]=.05
 }
 
@@ -1052,7 +1179,7 @@ export function step(g){
 }
 
 // ───────────── Saves ─────────────
-const ARRAYS={floor:Float32Array,sand:Float32Array,rock:Float32Array,green:Float32Array,straw:Float32Array,aqua:Float32Array,paved:Uint8Array}
+const ARRAYS={floor:Float32Array,sand:Float32Array,rock:Float32Array,green:Float32Array,straw:Float32Array,aqua:Float32Array,paved:Uint8Array,slab:Uint8Array}
 export function save(g){
   const o={...g,events:[],hands:g.hands.map(({fx,fy,fa,...w})=>w),agent:{...g.agent,aim:undefined,swap:null}}
   for(const k of ['occ','byId','links','rev'])delete o[k]
@@ -1072,6 +1199,7 @@ export function load(text){
     if(g.goal>=5)g.goal=g.won?GOALS.length:g.goal
   }
   for(const k in ARRAYS){
+    if(k==='slab'&&!g.slab){g.slab=g.paved.slice();continue}
     if(!g[k]){g[k]=new ARRAYS[k](N).fill(k==='aqua'?clamp(g.table/100,.2,.7):0);continue}
     const u=Uint8Array.from(atob(g[k]),c=>c.charCodeAt(0));g[k]=new ARRAYS[k](u.buffer)
     if(g[k].length!==N)throw Error('Damaged save')
@@ -1087,7 +1215,16 @@ export function load(text){
     Object.assign(g.stats,{metal:g.stats.metal||0,hauled:0});if(g.goal>=3)g.goal=g.won?GOALS.length:g.goal+1
   }
   g.agent.ix=g.agent.iy=0;g.agent.aim=undefined
-  index(g);link(g);census(g);if(!g.hands.length)muster(g)
+  index(g)
+  // Older worlds keep their paving, and their buildings gain pads
+  if(!g.roads){
+    g.roads=[]
+    for(const p of g.plans)if(!KINDS[p.k])for(const q in p.got)g.buildings[0].store[q]=(g.buildings[0].store[q]||0)+p.got[q]
+    g.plans=g.plans.filter(p=>KINDS[p.k])
+    for(const b of g.buildings)if(YARD.includes(b.k))apron(g,b)
+    surface(g)
+  }
+  link(g);census(g);if(!g.hands.length)muster(g)
   tally(g)
   return g
 }

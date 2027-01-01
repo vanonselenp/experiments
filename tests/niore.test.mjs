@@ -222,3 +222,31 @@ test('a scripted settler turns sand into a garden and brings someone home',()=>{
   }
   assert.ok(g.greens>=20,`${g.greens} green`);assert.ok(g.people>=1,`goal ${g.goal}, ${JSON.stringify(g.res)}`)
 })
+const bends=pts=>{let worst=0;for(let i=1;i<pts.length-1;i++){const a=Math.atan2(pts[i][1]-pts[i-1][1],pts[i][0]-pts[i-1][0]),b=Math.atan2(pts[i+1][1]-pts[i][1],pts[i+1][0]-pts[i][0]);worst=Math.max(worst,Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a))))}return worst}
+test('a hard right-angled stroke becomes a smooth road, and a straight one bows',()=>{
+  const g=flat(1),corner=S.shape(g,[[20,20],[25,20],[30,20],[30,25],[30,30]])
+  assert.ok(bends(corner)<.45,`sharpest turn ${bends(corner)}`)
+  assert.ok(Math.hypot(corner[0][0]-20,corner[0][1]-20)<.01&&Math.hypot(corner.at(-1)[0]-30,corner.at(-1)[1]-30)<.01)
+  const line=S.shape(g,[[20,40],[40,40]]);assert.ok(Math.max(...line.map(p=>Math.abs(p[1]-40)))>.4)
+})
+test('a road links a distant building, and lifting the road cuts it off',()=>{
+  const g=S.create(4);g.storm.at=1e9;g.wrecks=[];S.index(g);const b=put(g,'kiln',61,48);assert.equal(b.linked,false)
+  const before=S.mass(g);assert.equal(S.draw(g,[[52,48],[57,47],[61.5,48.5]]),'')
+  const roads=g.plans.filter(p=>p.k==='road');assert.ok(roads.length)
+  for(const p of roads)p.got={sand:p.sand}
+  Object.assign(g.agent,{x:56,y:50});run(g,12)
+  assert.equal(g.plans.length,0);assert.equal(b.linked,true);assert.ok(Math.abs(S.mass(g)-before)<.5)
+  const t=g.roads[0].tiles[0];assert.ok(S.erase(g,t%S.W,Math.floor(t/S.W)));assert.equal(b.linked,false)
+})
+test('working buildings stand on their own pad and ask for a road home',()=>{
+  const g=S.create(4);raise(g,'depot',57,47);const b=g.buildings.at(-1)
+  assert.ok(b.apron.length>=6&&b.apron.every(i=>g.paved[i]));assert.ok(g.plans.some(p=>p.k==='road')||b.linked)
+  S.erase(g,57,47);assert.ok(b.apron.every(i=>!g.paved[i]||g.slab[i]||g.roads.some(w=>w.tiles.includes(i))))
+})
+test('worlds paved in squares keep their paving, and their buildings gain pads',()=>{
+  const g=S.create(6);put(g,'depot',57,52);const i=S.id(54,50);g.paved[i]=1
+  const o=JSON.parse(S.save(g));delete o.slab;delete o.roads;for(const b of o.buildings)delete b.apron
+  o.plans=[{id:900,k:'pave',x:56,y:50,p:0,got:{brick:1}}];const brick=o.buildings[0].store.brick
+  const h=S.load(JSON.stringify(o));assert.equal(h.paved[i],1);assert.ok(h.buildings.at(-1).apron.length)
+  assert.equal(h.plans.length,0);assert.equal(h.buildings[0].store.brick,brick+1);run(h,5);assert.equal(h.paved[i],1)
+})

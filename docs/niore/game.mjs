@@ -1,4 +1,4 @@
-import {create,step,save,load,plan,erase,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,GROUPS,GOALS,TECHS,GOODS,HOLD,ROVER,DUNE,learn,task,ground,cargo,runoff,count,clamp} from './sim.mjs'
+import {create,step,save,load,plan,erase,survey,draw,connect,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,GROUPS,GOALS,TECHS,GOODS,HOLD,ROVER,DUNE,learn,task,ground,cargo,runoff,count,clamp} from './sim.mjs'
 import {createView,YAW} from './view.mjs'
 
 const $=s=>document.querySelector(s),{sin,cos,PI,floor,round,hypot,max,min,abs}=Math
@@ -44,7 +44,7 @@ const chips=Object.fromEntries([...$('#res').children].map(e=>[e.dataset.k,e]))
 const put=(e,s)=>{if(e.textContent!==s)e.textContent=s}
 let toastUntil=0
 function toast(s,secs=4){if(!s)return;put($('#toast'),s);$('#toast').classList.add('on');toastUntil=performance.now()+secs*1000}
-const costText=k=>{const [b,m,w,s,t]=KINDS[k].cost;return [b&&`${b} brick`,m&&`${m} metal`,w&&`${w} water`,s&&`${s} sand`,t&&`${t} straw`].filter(Boolean).join(', ')}
+const costText=k=>{const [b,m,w,s,t]=KINDS[k].cost;return [b&&`${b} brick`,m&&`${m} metal`,w&&`${w} water`,k==='road'&&'2 sand a tile',s&&`${s} sand`,t&&`${t} straw`].filter(Boolean).join(', ')}
 // Two levels: what you want to do, then the few structures that do it
 let shown='',trayShown=''
 const seen=new Set(unlocked(g)),FACE={make:'kiln',move:'depot',shelter:'wall',water:'condenser',people:'habitat'}
@@ -85,8 +85,8 @@ function info(){
   const e=$('#info');let html=''
   if(ui.tool==='erase')html='<strong>Recycle</strong><p>Tap or drag to cancel plans and remove structures. Everything goes back to the Hearth.</p>'
   else if(ui.tool){
-    const k=KINDS[ui.tool],bad=ui.hover&&why(g,ui.tool,...ui.hover)
-    html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${ui.tool==='moon'&&ui.hover&&!bad?`<em>Catches ${round(runoff(g,...ui.hover)*100)}% here.</em> `:''}${k.text}${LEGEND[groupOf(ui.tool)]||''}</p>`
+    const k=KINDS[ui.tool],way=ui.sketch,bad=ui.tool==='road'?way?.bad:ui.hover&&why(g,ui.tool,...ui.hover)
+    html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${way&&!bad?`${way.length} tiles, ${way.sand} sand`:costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${ui.tool==='moon'&&ui.hover&&!bad?`<em>Catches ${round(runoff(g,...ui.hover)*100)}% here.</em> `:''}${k.text}${LEGEND[groupOf(ui.tool)]||''}</p>`
   } else if(ui.picked){
     const b=ui.picked,k=KINDS[b.k]
     if(!g.byId.has(b.id))ui.picked=null
@@ -130,7 +130,7 @@ function hud(){
   put($('#wind small'),p==='storm'?`${clock(max(0,s.at+s.dur-g.t))} left`:p==='warning'?'Brace the windward side':`Storm in ${clock(s.at-g.t)}`)
   $('#now').setAttribute('transform',`rotate(${bearing(g.wa)}) scale(${.75+.35*g.wind})`)
   $('#next').setAttribute('transform',`rotate(${bearing(s.a+PI)})`)
-  $('#paused').hidden=!ui.paused||ui.title
+  put($('#paused'),innerWidth<=620?'Paused':'Paused. Keep planning.');$('#paused').hidden=!ui.paused||ui.title
   $('#pause').setAttribute('aria-pressed',ui.paused);$('#speed').setAttribute('aria-pressed',ui.speed>1);put($('#speed'),ui.speed+'×')
   bar();info()
   // Narrow screens stack the storm panel under however many lines the goal takes
@@ -160,11 +160,12 @@ function markers(){
 const held=new Set(),stick={on:false,x:0,y:0,px:0,py:0}
 const narrow=()=>innerWidth<700||innerHeight<520
 function choose(k){
+  ui.sketch=null
   ui.tool=ui.tool===k?null:k;ui.picked=null;ui.hover=null
   if(k==='erase'||narrow())ui.group=null
 }
 const setPause=v=>{ui.paused=v;if(!v)view.pan=[0,0]}
-const PAINT=['wall','pave','plant','fence','straw','erase']
+const PAINT=['wall','plant','fence','straw','erase']
 const tileAt=e=>{
   const p=view.pick(e.clientX,e.clientY-(e.pointerType==='touch'&&!PAINT.includes(ui.tool)?34:0));if(!p)return null
   const o=ui.tool&&ui.tool!=='erase'?(KINDS[ui.tool].size-1)/2:0
@@ -181,6 +182,7 @@ canvas.addEventListener('pointerdown',e=>{
   wake();if(press||e.button>0)return
   if(ui.group&&narrow())ui.group=null
   press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,tile:null};canvas.setPointerCapture(e.pointerId)
+  if(ui.tool==='road'){const p=view.pick(e.clientX,e.clientY);press.line=p?[p]:[];return}
   if(ui.tool){ui.hover=tileAt(e);if(PAINT.includes(ui.tool)){apply(ui.hover);press.tile=ui.hover}}
 })
 canvas.addEventListener('pointermove',e=>{
@@ -188,6 +190,11 @@ canvas.addEventListener('pointermove',e=>{
   if(press?.id!==e.pointerId)return
   const dx=e.clientX-press.x,dy=e.clientY-press.y
   if(hypot(dx,dy)>9)press.moved=true
+  if(press.line){
+    const p=view.pick(e.clientX,e.clientY),l=press.line,q=l.at(-1)
+    if(p&&(!q||hypot(p[0]-q[0],p[1]-q[1])>.6)){l.push(p);if(l.length>1&&press.moved)ui.sketch=survey(g,l)}
+    return
+  }
   if(ui.tool){
     if(press.tile&&ui.hover&&(ui.hover[0]!==press.tile[0]||ui.hover[1]!==press.tile[1])){
       // Fill gaps left by a fast finger, stepping one axis at a time so walls stay sealed
@@ -203,6 +210,14 @@ canvas.addEventListener('pointermove',e=>{
 function lift(e){
   if(press?.id!==e.pointerId)return
   const p=press;press=null;stick.on=false;stick.x=stick.y=0;$('#stick').hidden=true
+  if(p.line){
+    ui.sketch=null
+    if(e.type!=='pointerup'||!p.line.length)return
+    const [x,y]=p.line[0],o=g.occ[id(round(x),round(y))]
+    const m=p.moved&&p.line.length>1?draw(g,p.line):o>0?connect(g,g.byId.get(o),30):'Draw from place to place, or tap a building'
+    if(m){toast(m,1.8);blip(170,120,.12)}else blip(420,620,.12)
+    return
+  }
   if(e.type!=='pointerup')return
   if(ui.tool){if(!PAINT.includes(ui.tool))apply(tileAt(e));if(e.pointerType==='touch')ui.hover=null}
   else if(!p.moved){
@@ -247,7 +262,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyG')$('#water').click()
 })
 addEventListener('keyup',e=>held.delete(e.code))
-addEventListener('blur',()=>{held.clear();press=null;stick.on=false;stick.x=stick.y=0;$('#stick').hidden=true})
+addEventListener('blur',()=>{ui.sketch=null;held.clear();press=null;stick.on=false;stick.x=stick.y=0;$('#stick').hidden=true})
 addEventListener('resize',()=>view.resize())
 function steer(real){
   let x=stick.x,y=stick.y
@@ -270,7 +285,7 @@ const close=()=>{card.close();ui.title=false;setPause(resume)}
 card.addEventListener('cancel',e=>{e.preventDefault();wake();close()})
 const HOW=`<dl><dt>Move</dt><dd>WASD, or drag anywhere</dd><dt>Dig</dt><dd>Stop. The rover scoops sand, clears buildings and cuts up wrecks beside it</dd>
   <dt>Carry</dt><dd>The hold takes 40. Stop beside a depot, kiln or store to unload</dd>
-  <dt>Build</dt><dd>Pick a group, then a structure, then tap the ground. Drag for lines and roads</dd><dt>Pause</dt><dd>Space. Plan as long as you like</dd></dl>`
+  <dt>Build</dt><dd>Pick a group, then a structure, then tap the ground. Drag for walls. Draw roads freehand</dd><dt>Pause</dt><dd>Space. Plan as long as you like</dd></dl>`
 function title(){
   open(`<h1>N<b>!</b>ore</h1><p>One patch of solid ground is left. The desert means no harm, and it never stops.</p>
     <p>Fire its sand into brick. Take power from its storms. Plant until the roots hold.</p>${HOW}
@@ -282,7 +297,7 @@ function menu(){
     <div class="acts"><button class="go" data-a="go">Resume</button><button data-a="sound">Sound ${muted?'off':'on'}</button><button data-a="new">Start over</button><a href="../">All experiments</a></div>`,
     a=>{if(a==='sound'){muted=!muted;store.set(PREFS,muted?'off':'on');wake();menu()}else if(a==='new')again();else close()})
 }
-const TOOL={fence:'fence',straw:'straw',carts:'pave',sifter:'sifter',moons:'moon',shifts:'fence'}
+const TOOL={fence:'fence',straw:'straw',carts:'road',sifter:'sifter',moons:'moon',shifts:'fence'}
 const usable=k=>TOOL[k]&&unlocked(g).includes(TOOL[k])
 function tryOut(k){close();ui.group=null;ui.picked=null;ui.tool=TOOL[k];toast(TECHS[k].task,5)}
 function learned(k){
@@ -311,7 +326,7 @@ function won(){
 }
 function news(){
   for(const e of g.events.splice(0)){
-    if(e.type==='built'){if(e.msg!=='wall'&&e.msg!=='pave')blip(260,390,.16,.05)}
+    if(e.type==='built'){if(e.msg!=='wall'&&e.msg!=='road')blip(260,390,.16,.05)}
     else if(e.type==='won')won()
     else if(e.type==='goal'){toast(e.msg,5);chord(392,494,587)}
     else if(e.type==='storm'){toast(`${e.msg}. Turbines are surging.`);blip(90,48,1.6,.12,'sawtooth')}

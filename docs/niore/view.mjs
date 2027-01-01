@@ -6,6 +6,8 @@ const {sin, cos, PI, abs, max, min, floor, round, hypot} = Math
 export const YAW = .42
 // What each structure reaches, drawn while placing or inspecting it
 const RADIUS = {irrigator:4,habitat:5,depot:9,relay:12,study:12,moon:8,drill:3}
+// How far each building's paving reaches past its walls
+const PADS = {core:.6,kiln:.85,smelter:.85,depot:.85,yard:.85,habitat:.8,study:.85,drill:.85,turbine:.25,solar:.3,battery:.32,condenser:.32,sifter:.35,relay:.2}
 const WATERY = ['moon','drill','plant','irrigator','condenser','water'], WINDY = ['wall','fence','straw','shelter']
 const V = T.Vector3
 const rand = n => {const v=sin(n*127.1+311.7)*43758.5453;return v-floor(v)}
@@ -40,7 +42,36 @@ export function createView(canvas){
 
   // ── Terrain ──
   const data=new Float32Array(N*4),map=new T.DataTexture(data,W,W,T.RGBAFormat,T.FloatType)
-  const uniforms={uMap:{value:map},uAt:{value:new T.Vector2()},uTime:{value:0},uWind:{value:new T.Vector2(1,0)},uPush:{value:new T.Vector2()},uGale:{value:0},uFlow:{value:new T.Vector2()},uWet:{value:0},uDamp:{value:0},uShade:{value:0}}
+  const uniforms={uMap:{value:map},uAt:{value:new T.Vector2()},uTime:{value:0},uWind:{value:new T.Vector2(1,0)},uPush:{value:new T.Vector2()},uGale:{value:0},uFlow:{value:new T.Vector2()},uWet:{value:0},uDamp:{value:0},uShade:{value:0},uPave:{value:null},uDrift:{value:null}}
+  // Paving is painted as smooth strokes, then read by the ground itself. Sand hides it where it lies.
+  const PX=innerWidth<700?1024:2048,sheet=document.createElement('canvas'),ink=sheet.getContext('2d');sheet.width=sheet.height=PX
+  const paveTex=new T.CanvasTexture(sheet);paveTex.flipY=false;paveTex.wrapS=paveTex.wrapT=T.RepeatWrapping;paveTex.anisotropy=4
+  const driftData=new Uint8Array(N*4),driftTex=new T.DataTexture(driftData,W,W,T.RGBAFormat);driftTex.magFilter=driftTex.minFilter=T.LinearFilter;driftTex.wrapS=driftTex.wrapT=T.RepeatWrapping
+  uniforms.uPave.value=paveTex;uniforms.uDrift.value=driftTex
+  function paint(g){
+    const k=PX/W,at=v=>(v+.5)*k,stroke=(pts,w)=>{
+      ink.lineWidth=w*k;ink.beginPath();ink.moveTo(at(pts[0][0]),at(pts[0][1]))
+      for(let i=1;i<pts.length-1;i++)ink.quadraticCurveTo(at(pts[i][0]),at(pts[i][1]),at((pts[i][0]+pts[i+1][0])/2),at((pts[i][1]+pts[i+1][1])/2))
+      ink.lineTo(at(pts.at(-1)[0]),at(pts.at(-1)[1]));ink.stroke()
+    }
+    ink.fillStyle='#000';ink.fillRect(0,0,PX,PX);ink.lineCap=ink.lineJoin='round'
+    // Widest first: a soft gravel verge, then the stone
+    for(const [grow,tone] of [[.42,'#505050'],[.2,'#8c8c8c'],[0,'#fff']]){
+      ink.strokeStyle=ink.fillStyle=tone
+      for(let i=0;i<N;i++)if(g.slab[i]){
+        const x=i%W,y=floor(i/W);stroke([[x,y],[x+.01,y]],1.06+grow*2)
+        for(const [a,b] of [[1,0],[0,1],[1,1],[-1,1]])if(g.slab[id(x+a,y+b)])stroke([[x,y],[x+a,y+b]],1.06+grow*2)
+      }
+      for(const w of g.roads)stroke(w.pts,1.3+grow*2)
+      for(const b of g.buildings){
+        if(!PADS[b.k])continue
+        const [x,y]=mid(b),r=KINDS[b.k].size/2+PADS[b.k]+grow
+        // A hand-laid edge: round, with a little wander
+        ink.beginPath();for(let n=0;n<=24;n++){const a=n/24*2*PI,q=r*(1+.055*sin(a*3+b.id)+.035*sin(a*5+b.id*2));ink.lineTo(at(x+cos(a)*q),at(y+sin(a)*q))}ink.fill()
+      }
+    }
+    paveTex.needsUpdate=true
+  }
   const SPAN=92,RES=innerWidth<700?2.5:3
   const plane=new T.PlaneGeometry(SPAN,SPAN,SPAN*RES,SPAN*RES).rotateX(-PI/2)
   const terrainMat=new T.MeshLambertMaterial()
@@ -49,9 +80,13 @@ export function createView(canvas){
     s.vertexShader=GLSL+'varying vec2 vP;varying vec4 vG;varying float vSlope;\n'+s.vertexShader
       .replace('#include <beginnormal_vertex>','vec4 gv;vec2 gs;ground(position.xz+uAt,gv,gs);vec3 objectNormal=normalize(vec3(-gs.x,1.,-gs.y));')
       .replace('#include <begin_vertex>','vec3 transformed=vec3(position.x,gv.r,position.z);vP=position.xz+uAt;vG=gv;vSlope=length(gs);')
-    s.fragmentShader=`varying vec2 vP;varying vec4 vG;varying float vSlope;uniform float uTime,uWet,uGale,uDamp,uShade;uniform vec2 uPush,uWind,uFlow;
+    s.fragmentShader=`varying vec2 vP;varying vec4 vG;varying float vSlope;uniform sampler2D uPave,uDrift;uniform float uTime,uWet,uGale,uDamp,uShade;uniform vec2 uPush,uWind,uFlow;
       float hash(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+      // Irregular fitted stones: distance to the joints, and a shade for each stone
+      vec3 stones(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.,k=0.;
+        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),h=vec2(hash(i+o),hash(i+o+37.)),r=o+.15+.7*h-f;float d=dot(r,r);if(d<a){b=a;a=d;k=h.x;}else if(d<b)b=d;}
+        return vec3(sqrt(b)-sqrt(a),k,a);}
       float ripple(vec2 p){float w=noise(p*.55)*5.+noise(p*1.7)*1.3;return sin(dot(p,vec2(8.6,4.1))+w);}
       `+s.fragmentShader
       .replace('#include <color_fragment>',`#include <color_fragment>
@@ -68,6 +103,17 @@ export function createView(canvas){
         vec3 grass=mix(vec3(.33,.32,.13),vec3(.21,.30,.10),fine);
         c=mix(c,vec3(.45,.29,.15),smoothstep(.03,.22,g)*.75);
         c=mix(c,grass,smoothstep(.22,.62,g));
+        vec2 puv=(vP+.5)/96.;
+        float laid=texture2D(uPave,puv).r,cover=texture2D(uDrift,puv).r;
+        // Drifted sand closes over the stone raggedly, from the joints and edges inward
+        float stoneK=smoothstep(.62,.8,laid+(fine-.5)*.10)*(1.-smoothstep(.10,.42,cover+(fine-.5)*.3))*(1.-smoothstep(.3,.6,vG.g));
+        float verge=smoothstep(.08,.5,laid)*(1.-smoothstep(.2,.7,cover))*(1.-smoothstep(.2,.5,vG.g));
+        c=mix(c,mix(vec3(.50,.33,.19),vec3(.66,.47,.29),hash(floor(vP*13.))),verge*.6);
+        if(stoneK>.01){
+          vec3 st=stones(vP*2.1);float joint=smoothstep(.03,.13,st.x);
+          vec3 flag=mix(vec3(.58,.47,.33),vec3(.74,.63,.46),st.y)*(.93+.1*fine);
+          c=mix(c,mix(vec3(.44,.29,.17),flag,joint),stoneK);
+        }
         c*=1.-uWet*.22;
         // Wet ground is darker and cooler all the time, so water can be seen spreading
         float soaked=smoothstep(.30,.62,vG.a+(broad-.5)*.05)*(1.-uShade)*(1.-uDamp);
@@ -75,7 +121,7 @@ export function createView(canvas){
         // Sheets of loose grains stream along the wind, close to the ground
         vec2 q=vec2(dot(vP,uWind)*.16-uFlow.x,dot(vP,vec2(-uWind.y,uWind.x))*2.1);
         q.y+=noise(q*vec2(1.,.3))*1.1;
-        float sheet=smoothstep(.52,.86,noise(q)*.65+noise(q*vec2(2.1,2.7)+7.)*.35)*(.12+.75*uGale)*(1.-uWet)*(1.-smoothstep(.1,.5,vG.g));
+        float sheet=smoothstep(.52,.86,noise(q)*.65+noise(q*vec2(2.1,2.7)+7.)*.35)*(.12+.75*uGale)*(1.-uWet)*(1.-stoneK*.5)*(1.-smoothstep(.1,.5,vG.g));
         diffuseColor.rgb=mix(c,vec3(.93,.68,.40),sheet);
         // Groundwater, shown while choosing where to trap, plant or pump
         vec3 dampInk=mix(mix(vec3(.60,.20,.07),vec3(.72,.55,.25),smoothstep(.02,.22,vG.a)),mix(vec3(.10,.42,.50),vec3(.01,.16,.50),smoothstep(.45,.85,vG.a)),smoothstep(.22,.42,vG.a));
@@ -86,7 +132,7 @@ export function createView(canvas){
         vec3 shadeInk=mix(vec3(.66,.22,.08),vec3(.10,.50,.38),smoothstep(.25,.75,vG.a));
         diffuseColor.rgb=mix(diffuseColor.rgb,shadeInk,uShade*.5);`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-        {float loose=smoothstep(.05,.4,vG.b)*(1.-smoothstep(.1,.5,vG.g))*(1.-smoothstep(.6,1.1,vSlope));
+        {float loose=smoothstep(.05,.4,vG.b)*(1.-smoothstep(.1,.5,vG.g))*(1.-smoothstep(.6,1.1,vSlope))*(1.-stoneK);
         vec2 q=vP-uPush,e=vec2(.05,0.);float r=ripple(q);
         vec2 d=vec2(ripple(q+e.xy)-r,ripple(q+e.yx)-r)/.05;
         float far=1.-smoothstep(26.,58.,vFogDepth);
@@ -141,7 +187,7 @@ export function createView(canvas){
     return p
   }
   const kinds={},ghosts={}
-  for(const k in KIND){kinds[k]=pool(KIND[k],solid,k==='pave'||k==='wall'?256:16);ghosts[k]=pool(KIND[k],ghostMat,8,false)}
+  for(const k in KIND){kinds[k]=pool(KIND[k],solid,k==='wall'?256:16);ghosts[k]=pool(KIND[k],ghostMat,8,false)}
   const rotors=pool(MODELS.rotor,solid,16),drones=pool(MODELS.drone,solid,16),loads=pool(MODELS.load,solid,16)
   const wrecks=pool(MODELS.wreck,solid,32),rocks=pool(MODELS.rock,solid,512),cisterns=pool(MODELS.cistern,solid,3),pools=pool(MODELS.pool,solid,3)
   const straws=pool(KIND.straw,solid,256),ponds=pool(MODELS.pool,solid,16)
@@ -203,14 +249,31 @@ export function createView(canvas){
   function screen(x,y,h=0){const v=new V(x,ground(x,y)+h,y).project(cam);return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2,v.z]}
 
   const herd=[...Array(8)].map((_,i)=>({x:rand(i+.15)*80,y:rand(i+.85)*80}))
+  // Planned and half-drawn roads: ribbons laid over the ground
+  const ribbonMat=c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.5,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4})
+  const planned=new T.Mesh(new T.BufferGeometry(),ribbonMat(0x9ff1ff)),sketch=new T.Mesh(new T.BufferGeometry(),ribbonMat(0xa9ffdc))
+  for(const m of [planned,sketch]){m.frustumCulled=false;m.visible=false;scene.add(m)}
+  let plannedKey=''
+  function ribbon(mesh,lines){
+    const v=[],ix=[]
+    for(const pts of lines){
+      const n0=v.length/3
+      pts.forEach(([x,y],i)=>{
+        const [ax,ay]=pts[max(0,i-1)],[bx,by]=pts[min(pts.length-1,i+1)],q=hypot(bx-ax,by-ay)||1,nx=-(by-ay)/q*.65,ny=(bx-ax)/q*.65
+        for(const s of [-1,0,1])v.push(x+nx*s,ground(x+nx*s,y+ny*s)+.09,y+ny*s)
+        if(i)for(const k of [0,1]){const a=n0+(i-1)*3+k,b=n0+i*3+k;ix.push(a,b,a+1,b,b+1,a+1)}
+      })
+    }
+    mesh.geometry.dispose();mesh.geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(v,3));mesh.geometry.setIndex(ix)
+  }
   let shadeMap=null,shadeAge=0,mix=0,heaps=0
   let first=true,rev=-1,flora=0,spin=0,roll=0,last=null,trail=[],push=0,flash=0
   const mast={core:3.2,turbine:2.3,relay:2,condenser:1.5,drill:2.2,habitat:1.2,kiln:1.8,depot:1.7,battery:.9,irrigator:.5,solar:.4,cistern:1.2,study:1.4,sifter:1.3,smelter:2.2,yard:1.6}
   const floorAt=(g,b)=>g.floor[id(b.x,b.y)]
   function lay(g){
     for(const k in kinds)kinds[k].begin()
-    for(let i=0;i<N;i++)if(g.paved[i])kinds.pave.put(i%W,g.floor[i]-.0,floor(i/W),1,0)
-    for(const b of g.buildings){const [x,y]=mid(b);kinds[b.k].put(x,floorAt(g,b)+(g.paved[id(b.x,b.y)]?.05:0),y)}
+    paint(g)
+    for(const b of g.buildings){const [x,y]=mid(b);kinds[b.k].put(x,floorAt(g,b),y)}
     for(const k in kinds)kinds[k].end()
     const p=[]
     for(let [ax,ay,ak,bx,by,bk] of g.links){
@@ -240,7 +303,7 @@ export function createView(canvas){
     for(const q of GOODS)piles[q].begin()
     for(const b of g.buildings){
       if(!b.store||b.k==='fence')continue
-      const list=GOODS.filter(q=>(b.store[q]||0)>=1),[x,y]=mid(b),e=KINDS[b.k].size/2+.34,h=floorAt(g,b)+(g.paved[id(b.x,b.y)]?.05:0)
+      const list=GOODS.filter(q=>(b.store[q]||0)>=1),[x,y]=mid(b),e=KINDS[b.k].size/2+.34,h=floorAt(g,b)
       list.forEach((q,n)=>{
         const side=n>2,px=x+(side?e:(n-1)*.72),py=y+(side?(n-3)*.7-.3:e),n0=b.store[q],base=Math.max(h,g.paved[id(round(px),round(py))]?h:ground(px,py))
         if(q==='sand'){piles.sand.put(px,base-.03,py,.4+.75*Math.sqrt(min(1,n0/100)),b.id);return}
@@ -279,6 +342,8 @@ export function createView(canvas){
       data[j+3]+=((shadeMap?shadeMap[i]:g.aqua[i])-data[j+3])*(shadeMap||mix>0?1-Math.exp(-real*9):k)
       data[j+2]+=((g.paved[i]?.5:g.sand[i]+max(0,g.floor[i]-g.rock[i]))-data[j+2])*k
     }
+    for(let i=0;i<N;i++)if(g.paved[i]||g.occ[i]>0)driftData[i*4]=min(255,g.sand[i]*255);else driftData[i*4]=0
+    driftTex.needsUpdate=true
     map.needsUpdate=true;first=false
     if(g.rev!==rev){rev=g.rev;lay(g)}
     flora-=dt;if(flora<=0){flora=.5;plants(g)}
@@ -385,14 +450,17 @@ export function createView(canvas){
 
     // Plans and the cursor
     for(const q in ghosts)ghosts[q].begin()
-    for(const p of g.plans){const [x,y]=mid(p),i=id(p.x,p.y);ghosts[p.k].put(x,g.floor[i]+g.sand[i]+.03-(p.paid?(1-p.p)*.5:0),y,p.paid?.7+.3*p.p:.98)}
+    const lines=g.plans.filter(p=>p.k==='road'),key=lines.map(p=>p.id).join()+floor(t/3)
+    planned.visible=lines.length>0;if(lines.length&&key!==plannedKey){plannedKey=key;ribbon(planned,lines.map(p=>p.pts))}
+    sketch.visible=!!ui.sketch;if(ui.sketch&&ui.sketch!==sketch.userData.of){sketch.userData.of=ui.sketch;ribbon(sketch,[ui.sketch.pts]);sketch.material.color.setHex(ui.sketch.bad?0xff5a36:0xa9ffdc)}
+    for(const p of g.plans)if(p.k!=='road'){const [x,y]=mid(p),i=id(p.x,p.y);ghosts[p.k].put(x,g.floor[i]+g.sand[i]+.03-(p.paid?(1-p.p)*.5:0),y,p.paid?.7+.3*p.p:.98)}
     for(const q in ghosts)ghosts[q].end()
     if(cursor){scene.remove(cursor);cursor=null}
     uniforms.uDamp.value+=((watery?1:0)-uniforms.uDamp.value)*(1-Math.exp(-real*6))
     uniforms.uShade.value+=((windy?1:0)-uniforms.uShade.value)*(1-Math.exp(-real*6))
     ring.visible=!!ui.tool;if(ring.visible)circle(ring,a.x,a.y,REACH)
     area.visible=false
-    if(ui.tool&&ui.hover){
+    if(ui.tool&&ui.tool!=='road'&&ui.hover){
       const [x,y]=ui.hover,s=ui.tool==='erase'?1:KINDS[ui.tool].size,c=(s-1)/2
       const bad=ui.tool==='erase'?false:!!why(g,ui.tool,x,y)
       if(ui.tool==='erase')cursor=cursors.erase;else cursor=cursors[ui.tool]
@@ -417,8 +485,8 @@ export function createView(canvas){
     renderer.setPixelRatio(1);renderer.setSize(size,size,false);renderer.setClearColor(0,0)
     for(const k in KIND){
       const m=new T.Mesh(KIND[k],solid);r.add(m)
-      const s={turbine:1.75,relay:1.25,drill:1.45,core:2,solar:.72,irrigator:.68,condenser:.95,battery:.75,pave:.75,plant:.42,wall:1.15,kiln:1.35,smelter:1.5,yard:1.35,depot:1.35,habitat:1.3,moon:1.15,fence:.85,straw:.75,sifter:.95,study:1.3}[k]
-      const y={turbine:1.4,relay:.95,drill:1.05,core:1.2,solar:.2,irrigator:.12,condenser:.6,battery:.25,pave:-.1,plant:.2,wall:.6,kiln:.7,depot:.45,habitat:.4,smelter:.75,yard:.55,moon:0,fence:.5,straw:0,sifter:.55,study:.5}[k]
+      const s={turbine:1.75,relay:1.25,drill:1.45,core:2,solar:.72,irrigator:.68,condenser:.95,battery:.75,road:.72,plant:.42,wall:1.15,kiln:1.35,smelter:1.5,yard:1.35,depot:1.35,habitat:1.3,moon:1.15,fence:.85,straw:.75,sifter:.95,study:1.3}[k]
+      const y={turbine:1.4,relay:.95,drill:1.05,core:1.2,solar:.2,irrigator:.12,condenser:.6,battery:.25,road:-.05,plant:.2,wall:.6,kiln:.7,depot:.45,habitat:.4,smelter:.75,yard:.55,moon:0,fence:.5,straw:0,sifter:.55,study:.5}[k]
       if(k==='turbine'){const q=new T.Mesh(MODELS.rotor,solid);q.position.set(.05,2.45,.05);q.rotation.y=.7;m.add(q)}
       Object.assign(c,{left:-s,right:s,top:s,bottom:-s});c.updateProjectionMatrix()
       c.position.set(4,y+4.2,7);c.lookAt(0,y,0)

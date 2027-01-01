@@ -15,8 +15,11 @@ Wind never stops. Calm creeps, forecast storms surge.
 - **Move:** sand, brick, scrap, metal and straw exist in a place: a building, a
   carrier's arms, a building site or the rover's hold of 40. Two slow porters
   live at the Hearth and one at each storehouse; everyone in a habitat carries
-  too. They pick their own work. Paving is a road, nearly twice as fast.
-  Water, power and ideas travel through the network.
+  too. They pick their own work. Water, power and ideas use the network.
+- **Pave:** working buildings lay a rounded stone pad and ask for a road to the
+  nearest paving. Roads are drawn freehand or by tapping a building, cost sand,
+  and settle into curves that avoid steep sand and obstacles. They carry power
+  and water, nearly double walking speed, and can be swept over by storms.
 - **Power:** turbines surge in storms; solar works by day; cells store both.
 - **Water:** condensers draw from air, drills from a finite water table.
   Plants drink from it. Rain, half-moons, cisterns and surplus stores refill it.
@@ -31,7 +34,7 @@ Wind never stops. Calm creeps, forecast storms surge.
   comes with a first job, which earns 3 ideas back.
 - **See the water:** wet ground looks darker and flowers by itself. The water map
   draws a line for every tenth, and half-moons report what they have changed.
-- **Expand:** relays carry the network out to three buried Old Cisterns.
+- **Expand:** relays carry the network through the air out to three buried Old Cisterns.
 
 ## Controls
 - Move: WASD/arrows, or drag anywhere (floating one-thumb stick).
