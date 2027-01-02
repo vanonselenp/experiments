@@ -67,7 +67,7 @@ export function learn(g,k){
   g.res.ideas-=TECHS[k].cost;g.techs.push(k);return true
 }
 export const GOALS = [
-  {text:'Stop beside the dunes to scoop 20 sand', now:g=>[g.stats.scooped,20], gives:['kiln','turbine']},
+  {text:'Turn on Harvest beside the dunes and gather 20 sand', now:g=>[g.stats.scooped,20], gives:['kiln','turbine']},
   {text:'Build a kiln and turbine, then drive sand to the kiln. Fire 10 brick', now:g=>[count(g,'turbine')?g.stats.brick:min(9,g.stats.brick),10], gives:['wall','road','depot','smelter']},
   {text:'Build a depot near the kiln so drones can gather', now:g=>[count(g,'depot'),1], gives:['yard']},
   {text:'Build a smelter. Melt wreck scrap into 10 metal', now:g=>[g.stats.metal,10], gives:['condenser','irrigator','plant','relay']},
@@ -103,7 +103,7 @@ const eats = (b,q) => b.k==='kiln'&&q==='sand'||b.k==='smelter'&&q==='scrap'||b.
 const gives = (b,q) => has(b,q)>0&&!eats(b,q)
 export const cargo = h => GOODS.reduce((n,q)=>n+(h[q]||0),0)
 const cost = (k,q) => KINDS[k].cost[COST[q]]||0
-const lacks = (p,q) => max(0,(p.k==='road'?(q==='sand'?p.sand:0):cost(p.k,q))-(p.got[q]||0))
+export const lacks = (p,q) => max(0,(p.k==='road'?(q==='sand'?p.sand:0):cost(p.k,q))-(p.got[q]||0))
 // A fence can climb once caught and carried sand together fill it
 export const ripe = f => f.k==='fence'&&f.lvl<DUNE&&f.sand/UNIT+has(f,'sand')>=5.5
 export const ready = p => GOODS.every(q=>lacks(p,q)<=.001)
@@ -245,7 +245,7 @@ export function create(seed=7){
   const g={v:1,seed,t:0,frame:0,gust:0,debt:0,next:1,goal:0,won:false,
     floor:new Float32Array(N),sand:new Float32Array(N),rock:new Float32Array(N),green:new Float32Array(N),straw:new Float32Array(N),aqua:new Float32Array(N).fill(.32),
     paved:new Uint8Array(N),slab:new Uint8Array(N),roads:[],wrecks:[],cisterns:[],buildings:[],plans:[],drones:[],hands:[],techs:[],tried:[],events:[],
-    agent:{x:HOME,y:HOME+3,vx:0,vy:0,a:0,ix:0,iy:0,idle:0,act:null,stuck:0,hold:{}},
+    agent:{x:HOME,y:HOME+3,vx:0,vy:0,a:0,ix:0,iy:0,idle:0,act:null,stuck:0,hold:{},harvest:false,order:null},
     res:{sand:0,brick:0,scrap:0,metal:0,straw:0,water:30,power:20,ideas:0},table:32,rain:0,
     wind:.35,wa:.5,wx:1,wy:0,storm:{n:1,at:170,dur:32,a:.9,power:.95},
     greens:0,people:0,flow:{made:0,used:0,sat:1,water:0},stats:{scooped:0,brick:0,metal:0,hauled:0,storms:0,rains:0,raised:0,sifted:0,soaked:0}}
@@ -566,23 +566,23 @@ function move(g,dt){
   if(len<.08){
     ix=iy=0
     a.idle+=dt
-    // Left alone, the agent fetches, builds, unloads and goes back to its digging
-    if(a.idle>.45&&!a.busy){
-      if(g.frame%15===0||a.aim===undefined)a.aim=intent(g,a)
-      const p=a.aim,d0=p?hypot(p.x-a.x,p.y-a.y):0
-      if(p&&d0>p.near&&a.stuck<1.5){
-        if(!a.way||hypot(a.way[0]-a.x,a.way[1]-a.y)<.2||g.frame%30===0)a.way=route(g,a.x,a.y,p.x,p.y,p.near-.4)
-        if(a.way){const d=hypot(a.way[0]-a.x,a.way[1]-a.y)||1;ix=(a.way[0]-a.x)/d;iy=(a.way[1]-a.y)/d;a.auto=true}
-      }
+    // The rover stays where it is left. Only an order from the player moves it.
+    const p=target(g,a)
+    if(p&&hypot(p.x-a.x,p.y-a.y)>p.near){
+      if(!a.way||hypot(a.way[0]-a.x,a.way[1]-a.y)<.2||g.frame%30===0)a.way=route(g,a.x,a.y,p.x,p.y,p.near-.4)
+      if(a.way){const d=hypot(a.way[0]-a.x,a.way[1]-a.y)||1;ix=(a.way[0]-a.x)/d;iy=(a.way[1]-a.y)/d;a.auto=true}
+      if(a.stuck>2.5){a.order=null;a.stuck=0;say(g,'note','The rover cannot get there')}
     }
-  } else {a.idle=0;a.stuck=0;a.way=null;a.aim=undefined;a.spot=null}
+  } else {a.idle=0;a.stuck=0;a.way=null;a.order=null}
   const i=id(round(a.x),round(a.y)),h=height(g,i)
   const speed=(g.paved[i]&&g.sand[i]<.3?7.2:g.green[i]>.4?6.4:5.4)*(1-.18*max(0,g.wind-.6)*max(0,-(ix*g.wx+iy*g.wy)))
   const ease=1-Math.exp(-dt*11)
   a.vx+=(ix*speed-a.vx)*ease;a.vy+=(iy*speed-a.vy)*ease
   const r=.34,ox=a.x,oy=a.y
   // Sand can lower the hull into a wall. An existing overlap never prevents leaving.
+  const inside=solid(g,a.x,a.y,h)
   const free=(x,y)=>{
+    if(inside)return true
     for(let k=0;k<4;k++){
       const p=k&1?r:-r,q=k&2?r:-r
       if(solid(g,x+p,y+q,h)&&!solid(g,a.x+p,a.y+q,h))return false
@@ -605,46 +605,85 @@ const nearestB = (g,a,ok) => {let t=null,bd=1e9;for(const b of g.buildings)if(ok
 // Where loose cargo belongs: feed the furnaces first, then store
 const dropFor = (g,a,q) => nearestB(g,a,b=>eats(b,q)&&b.k!=='fence'&&room(b,q)>6)||nearestB(g,a,b=>!eats(b,q)&&HOLD[b.k]?.[q]&&(isStore(b)||b.k==='depot')&&room(b,q)>1)
 const wanted = (g,q) => g.plans.reduce((n,p)=>n+lacks(p,q),0)
-function intent(g,a){
-  const h=a.hold,free=ROVER-cargo(h),list=g.plans.map(p=>{const [x,y]=mid(p);return {p,x,y,d:hypot(x-a.x,y-a.y)+(p.k==='road'?25:0),near:REACH-.3}}).sort((m,n)=>m.d-n.d).slice(0,10)
-  for(const t of list){
-    if(g.res.water<KINDS[t.p.k].cost[2])continue
-    if(ready(t.p)||GOODS.some(q=>lacks(t.p,q)>0&&(h[q]||0)>0))return t
-  }
-  for(const t of list)for(const q of GOODS)if(lacks(t.p,q)>0){
-    const from=nearestB(g,a,b=>gives(b,q)&&has(b,q)>=1)
-    if(!from)continue
-    if(free<min(10,lacks(t.p,q))){const full=GOODS.filter(q=>h[q]>0&&!wanted(g,q)).map(q=>dropFor(g,a,q)).find(Boolean);if(full)return {...full,what:'drop'}}
-    else return {...from,what:'load',q}
-  }
-  if(free<1&&a.idle>1.5){
-    const t=GOODS.filter(q=>h[q]>0).map(q=>dropFor(g,a,q)).find(Boolean)
-    if(t)return {...t,what:'drop'}
-  }
-  if(a.spot&&free>1)return {x:a.spot[0],y:a.spot[1],near:.6,what:'back'}
-  return null
+// ───────────── Orders: the only thing that drives the rover besides the player ─────────────
+// cut a wreck, dig one spot, clear a building or cistern, build a plan, load or drop goods
+export function order(g,o){
+  const a=g.agent;a.order=o;a.way=null;a.stuck=0
+  if(o?.t==='build'){for(const p of g.plans)p.first=p.id===o.p}
 }
-// Loading and unloading happen whenever the agent is close enough
+const planOf = (g,o) => g.plans.find(p=>p.id===o.p)
+export function sandOver(g,o){let s=0,n=0;for(let y=0;y<o.size;y++)for(let x=0;x<o.size;x++){s=max(s,g.sand[id(o.x+x,o.y+y)]);n++}return s}
+// Where the current order needs the rover to be. Clears the order once it is done.
+function target(g,a){
+  const o=a.order;if(!o)return null
+  const done=m=>{a.order=null;if(m)say(g,'note',m);return null},h=a.hold,free=ROVER-cargo(h)
+  if(o.t==='cut')return !g.wrecks.some(w=>w.x===o.x&&w.y===o.y)?done():free<.1?done('The hold is full'):{x:o.x,y:o.y,near:2.2}
+  if(o.t==='dig')return free<.1?done('The hold is full'):{x:o.x,y:o.y,near:REACH}
+  if(o.t==='clear'){const c=(o.size-1)/2;return sandOver(g,o)<.06?done():{x:o.x+c,y:o.y+c,near:o.size/2+1.5}}
+  if(o.t==='load'||o.t==='drop'){
+    const b=g.byId.get(o.b);if(!b)return done()
+    const [x,y]=mid(b);return {x,y,near:reachOf(b)-.2}
+  }
+  const p=planOf(g,o);if(!p)return done()
+  const [x,y]=mid(p),site={x,y,near:REACH-.3}
+  if(ready(p))return site
+  // Load everything this plan is missing before setting off, making room if need be
+  for(const q of GOODS)if(lacks(p,q)-(h[q]||0)>.05){
+    const from=nearestB(g,a,b=>gives(b,q)&&has(b,q)>=.5)
+    if(!from)continue
+    if(free>.05)return {...from,load:q,most:lacks(p,q)}
+    const spare=GOODS.filter(k=>h[k]>0&&!lacks(p,k)).map(k=>dropFor(g,a,k)).find(Boolean)
+    if(spare)return {...spare,drop:1}
+  }
+  return site
+}
+// Goods change hands with anything in reach. Nothing here moves the rover.
 function handle(g,a,dt){
-  const h=a.hold,rate=45*dt;a.swap=null
+  const h=a.hold,rate=45*dt,o=a.order;a.swap=null;a.keep||={}
+  const near=g.buildings.filter(b=>{if(!HOLD[b.k])return false;const [x,y]=mid(b);return hypot(x-a.x,y-a.y)<=reachOf(b)})
   for(const p of g.plans){
     const [x,y]=mid(p);if(hypot(x-a.x,y-a.y)>REACH)continue
-    for(const q of GOODS){const n=min(h[q]||0,lacks(p,q));if(n>0){h[q]-=n;p.got[q]=(p.got[q]||0)+n}}
+    for(const q of GOODS){
+      const n=min(h[q]||0,lacks(p,q));if(n>0){h[q]-=n;p.got[q]=(p.got[q]||0)+n}
+      // Standing between a store and a site, the rover passes goods straight across
+      for(const b of near)if(lacks(p,q)>0&&gives(b,q)){const m=min(rate,has(b,q),lacks(p,q));b.store[q]-=m;p.got[q]=(p.got[q]||0)+m;const [u,v]=mid(b);a.swap={x:u,y:v,q}}
+    }
   }
-  const aim=a.idle>.3&&a.aim
-  if(aim&&aim.what==='load'&&g.byId.has(aim.b.id)&&hypot(aim.x-a.x,aim.y-a.y)<=reachOf(aim.b)){
-    const q=aim.q,n=min(rate,has(aim.b,q),ROVER-cargo(h),wanted(g,q)-(h[q]||0))
-    if(n>.0001){aim.b.store[q]-=n;h[q]=(h[q]||0)+n;a.swap={x:aim.x,y:aim.y,q}}
-    else a.aim=undefined
+  const put=(b,q,n,over)=>{n=min(n,h[q]||0,over?1e9:room(b,q));if(n<=0)return 0;h[q]-=n;if(h[q]<.001)h[q]=0;b.store[q]=has(b,q)+n;const [x,y]=mid(b);a.swap={x,y,q};return n}
+  const t=o&&a.auto===false&&target(g,a),here=t&&near.find(b=>b===t.b||b.id===o.b)
+  if(here&&(o.t==='load'||t.load)){
+    const q=t.load||o.q,n=min(rate,has(here,q),ROVER-cargo(h),t.load?t.most-(h[q]||0):o.n)
+    if(n>.0001&&gives(here,q)){here.store[q]-=n;h[q]=(h[q]||0)+n;a.keep[q]=true;if(!t.load)o.n-=n;const [x,y]=mid(here);a.swap={x,y,q}}
+    else if(!t.load)a.order=null
     return
   }
-  for(const q of GOODS)if(h[q]>0){
-    const keep=q==='sand'||q==='brick'||q==='metal'||q==='straw'?wanted(g,q):0,spare=h[q]-keep
-    if(spare<=0)continue
-    const to=g.buildings.filter(b=>HOLD[b.k]?.[q]&&(eats(b,q)&&!(b.k==='fence'&&b.lvl>=DUNE)||isStore(b)||b.k==='depot')&&room(b,q)>.01).map(b=>{const [x,y]=mid(b);return {b,x,y,d:hypot(x-a.x,y-a.y)-(eats(b,q)?9:0)}})
-      .filter(t=>hypot(t.x-a.x,t.y-a.y)<=reachOf(t.b)).sort((m,n)=>m.d-n.d)[0]
-    if(to){const n=min(rate,spare,room(to.b,q));h[q]-=n;to.b.store[q]=has(to.b,q)+n;a.swap={x:to.x,y:to.y,q};if(h[q]<.001)h[q]=0}
+  if(here&&(o.t==='drop'||t.drop)){
+    let n=0;for(const q of GOODS)if(HOLD[here.k][q]&&(eats(here,q)||!['kiln','smelter','sifter','habitat'].includes(here.k)))n+=put(here,q,rate,here.k==='core'&&!t.drop)
+    if(!n&&!t.drop)a.order=null
+    return
   }
+  // Freshly gathered sand and scrap go into whatever beside the rover wants them. Goods you picked up stay aboard.
+  for(const q of ['sand','scrap']){
+    if(!(h[q]>0)){a.keep[q]=false;continue}
+    if(a.keep[q]&&!near.some(b=>b.k==='fence'))continue
+    const to=near.filter(b=>room(b,q)>.01&&(eats(b,q)&&!(b.k==='fence'&&b.lvl>=DUNE)||!a.keep[q]&&(isStore(b)||b.k==='depot'))).sort((m,n)=>eats(n,q)-eats(m,q))[0]
+    if(to)put(to,q,rate)
+  }
+  for(const q of GOODS)if(!(h[q]>0))a.keep[q]=false
+}
+// Tip loose sand out ahead of the rover, where it becomes a real heap
+export function tip(g){
+  const a=g.agent,n=a.hold.sand||0;a.harvest=false;a.order=null
+  if(n<.5)return 'No sand aboard'
+  const spots=[]
+  for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
+    const tx=round(a.x+cos(a.a)*2+x),ty=round(a.y+sin(a.a)*2+y),i=id(tx,ty),d=hypot(tx-a.x-cos(a.a)*2,ty-a.y-sin(a.a)*2)
+    if(d<2.6&&hypot(tx-a.x,ty-a.y)>1&&!g.occ[i]&&!g.paved[i]&&g.green[i]<.1&&!g.straw[i])spots.push([d,i])
+  }
+  spots.sort((m,n)=>m[0]-n[0]);const use=spots.slice(0,7);if(!use.length)return 'No open ground to tip onto'
+  const w=use.map(([d])=>1/(1+d)),total=w.reduce((m,v)=>m+v,0)
+  use.forEach(([,i],k)=>{const m=n*UNIT*w[k]/total;g.sand[i]+=m;g.debt-=m});for(const [,i] of use)slump(g,i)
+  a.hold.sand=0;return ''
 }
 export function caps(g){
   const w=count(g,'condenser')+count(g,'drill')+awake(g),o={ideas:99,water:100+50*w,power:40+80*count(g,'battery')}
@@ -665,34 +704,35 @@ function work(g,dt){
   for(const p of g.plans)if(ready(p)){const [x,y]=mid(p),d=hypot(x-a.x,y-a.y);if(d<=bd){bd=d;near={p,x,y}}}
   if(near&&raise(g,near.p,dt)){a.busy=false;a.act={x:near.x,y:near.y,s:'build'};return}
   a.busy=false
-  if(a.idle<.25||a.auto)return
-  const f=g.buildings.find(b=>ripe(b)&&hypot(b.x-a.x,b.y-a.y)<3.2)
+  const o=a.order;if(a.auto)return
+  const f=a.idle>.25&&g.buildings.find(b=>ripe(b)&&hypot(b.x-a.x,b.y-a.y)<3.2)
   if(f){a.heft=(a.heft||0)+dt;a.busy=true;a.act={x:f.x,y:f.y,s:'dig'};if(a.heft>1.2){a.heft=0;heap(g,id(f.x,f.y),f)}return}
-  if(a.aim&&a.aim.what&&a.aim.what!=='back')return
+  // Gathering happens only with Harvest on, or for the one thing that was ordered
+  if(!a.harvest&&!(o&&['cut','dig','clear'].includes(o.t)))return
   const h=a.hold,free=ROVER-cargo(h)
-  if(free>.1)for(const w of g.wrecks)if(hypot(w.x-a.x,w.y-a.y)<2.6){
-    h.scrap=(h.scrap||0)+salvage(g,w,min(free,5*dt));a.spot=[a.x,a.y];a.act={x:w.x,y:w.y,s:'cut'};return
+  if(free>.1&&(!o||o.t==='cut'))for(const w of g.wrecks)if((!o||w.x===o.x&&w.y===o.y)&&hypot(w.x-a.x,w.y-a.y)<2.6){
+    h.scrap=(h.scrap||0)+salvage(g,w,min(free,5*dt));a.act={x:w.x,y:w.y,s:'cut'};return
   }
+  if(o?.t==='cut')return
   let best=-1,score=0
-  const full=free<=.05,ax=round(a.x),ay=round(a.y)
+  const full=free<=.05,cx=round(o?o.x+((o.size||1)-1)/2:a.x),cy=round(o?o.y+((o.size||1)-1)/2:a.y),R=o?.t==='dig'?1.5:o?o.size/2+.8:3.2
   for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
-    const d=hypot(x,y);if(d>3.2)continue
-    const i=id(ax+x,ay+y),s=g.sand[i],o=g.occ[i]
-    if(s<.04||o===-1)continue
-    if(o>0&&kindAt(g,i)==='fence'||g.straw[i]>0)continue
-    const own=o>0||o===-3||g.paved[i]||g.green[i]>.1,care=own&&s>.12
+    const d=hypot(x,y);if(d>R)continue
+    const i=id(cx+x,cy+y),s=g.sand[i],c=g.occ[i]
+    if(s<.04||c===-1)continue
+    if(c>0&&kindAt(g,i)==='fence'||g.straw[i]>0)continue
+    const own=c>0||c===-3||g.paved[i]||g.green[i]>.1,care=own&&s>(o?.t==='clear'?.05:.12)
     if(own&&!care)continue
     const v=care?6+s:full?0:.2+height(g,i)-d*.12
     if(v>score){score=v;best=i}
   }
-  // Finish a rescue before leaving for the next plan
-  a.busy=score>=6.2
   if(best>=0){
     const n=take(g,best,8*dt)
     // A full hold still clears buildings: the extra blows away
-    const kept=min(free,n);g.stats.scooped+=kept;h.sand=(h.sand||0)+kept;if(kept>0&&!a.busy)a.spot=[a.x,a.y]
+    const kept=min(free,n);g.stats.scooped+=kept;h.sand=(h.sand||0)+kept
     a.act={x:best%W,y:floor(best/W),s:'dig'}
-  }
+    if(free>.05&&free-kept<=.05)say(g,'full','The hold is full. Unload beside a store or kiln, or tip it out')
+  } else if(o?.t==='dig')a.order=null
 }
 function salvage(g,w,n){
   n=min(n,w.metal);w.metal-=n
@@ -797,7 +837,7 @@ function economy(g,dt){
     b.sand=s/ids.length
     b.eff=clamp(1.25-b.sand/k.bury*1.25,0,1)
     b.ok=b.linked&&b.eff>0;b.run=0
-    b.note=!b.linked&&b.k!=='wall'?'Not linked. Connect it with a road or a relay':b.eff<=0?'Buried. Stand beside it to dig it out':b.eff<1?'Drifting under':''
+    b.note=!b.linked&&b.k!=='wall'?'Not linked. Connect it with a road or a relay':b.eff<=0?'Buried. Tap Dig out, or harvest beside it':b.eff<1?'Drifting under':''
     if(!b.ok)continue
     if(b.k==='turbine'){
       b.lee=shaded(g,id(b.x,b.y),1.1)
@@ -973,14 +1013,14 @@ function errandFor(g,w){
       const m=mid(b);offer(rank-(dist(m,w.x,w.y)+dist(m,...at))*.45+min(a,need,full)*.15,{job:'haul',s:'get',from:b.id,to:{b:to.b,p:to.p},good:q,want:min(a,need,full)})
     }
   }
-  const sites=g.plans.map(p=>({p,at:mid(p)})).sort((m,n)=>dist(m.at,w.x,w.y)-dist(n.at,w.x,w.y)).slice(0,14)
+  const sites=g.plans.map(p=>({p,at:mid(p)})).sort((m,n)=>!!n.p.first-!!m.p.first||dist(m.at,w.x,w.y)-dist(n.at,w.x,w.y)).slice(0,14)
   for(const {p,at} of sites){
     for(const q of GOODS){
       const need=lacks(p,q)-(booked['p'+p.id+q]||0)
       // Fill the arms: neighbouring plans want the same thing
-      if(need>0)fetch(p.k==='road'?20:32,{p:p.id},at,q,max(need,min(full,sites.reduce((n,s)=>n+(dist(s.at,...at)<9?lacks(s.p,q):0),0))),1)
+      if(need>0)fetch((p.k==='road'?20:32)+(p.first?25:0),{p:p.id},at,q,max(need,min(full,sites.reduce((n,s)=>n+(dist(s.at,...at)<9?lacks(s.p,q):0),0))),1)
     }
-    if(!w.bot&&ready(p)&&!busy.has(id(p.x,p.y)))offer((p.k==='road'?24:34)-dist(at,w.x,w.y)*.5,{job:'build',s:'go',to:{p:p.id},tx:p.x,ty:p.y})
+    if(!w.bot&&ready(p)&&!busy.has(id(p.x,p.y)))offer((p.k==='road'?24:34)+(p.first?25:0)-dist(at,w.x,w.y)*.5,{job:'build',s:'go',to:{p:p.id},tx:p.x,ty:p.y})
   }
   for(const b of g.buildings){
     const at=mid(b)
@@ -998,6 +1038,11 @@ function errandFor(g,w){
     const home=g.byId.get(w.home),[hx,hy]=mid(home),reach=16
     for(const f of g.buildings)if(ripe(f)&&!busy.has(id(f.x,f.y))){
       const d=hypot(f.x-hx,f.y-hy);if(d<=reach)offer(30-hypot(f.x-w.x,f.y-w.y)*.5,{job:'raise',s:'go',tx:f.x,ty:f.y})
+    }
+    // Keep the town clear: shovel out whatever the drones have not reached
+    for(const b of g.buildings)if(!['wall','fence'].includes(b.k)&&b.sand>.25){
+      const ids=tiles(b.k,b.x,b.y),i=ids.reduce((m,j)=>g.sand[j]>g.sand[m]?j:m),d=hypot(b.x-hx,b.y-hy)
+      if(d<=20&&!busy.has(i))offer(23+b.sand*6-hypot(b.x-w.x,b.y-w.y)*.45,{job:'clear',s:'go',tx:i%W,ty:floor(i/W)})
     }
     // Scrap gangs range far beyond what the drones can see
     if(g.res.scrap+g.res.metal<60)for(const k of g.wrecks){
@@ -1027,7 +1072,7 @@ function labour(g,dt){
   const shifts=g.techs.includes('shifts')
   for(const w of g.hands){
     const home=g.byId.get(w.home),i=id(round(w.x),round(w.y)),brisk=!w.bot&&shifts?1.5:1
-    const v=(w.bot?1.5:2.3)*brisk*(road(g,i)?1.8:g.sand[i]>1?.8:1)*dt
+    const v=(w.bot?1.8:2.3)*brisk*(road(g,i)?1.8:g.sand[i]>1?.8:1)*dt
     // People wait storms out at home; machines plod on
     const hide=!w.bot&&!shifts&&g.wind>.72
     if(hide&&!w.n&&w.job!=='home'){w.job='home';w.s='home';w.way=null;w.tx=undefined}
@@ -1181,7 +1226,7 @@ export function step(g){
 // ───────────── Saves ─────────────
 const ARRAYS={floor:Float32Array,sand:Float32Array,rock:Float32Array,green:Float32Array,straw:Float32Array,aqua:Float32Array,paved:Uint8Array,slab:Uint8Array}
 export function save(g){
-  const o={...g,events:[],hands:g.hands.map(({fx,fy,fa,...w})=>w),agent:{...g.agent,aim:undefined,swap:null}}
+  const o={...g,events:[],hands:g.hands.map(({fx,fy,fa,...w})=>w),agent:{...g.agent,swap:null}}
   for(const k of ['occ','byId','links','rev'])delete o[k]
   for(const k in ARRAYS){
     const u=new Uint8Array(g[k].buffer,g[k].byteOffset,g[k].byteLength);let s=''
@@ -1214,7 +1259,7 @@ export function load(text){
     g.plans=g.plans.map(p=>({id:g.next++,k:p.k,x:p.x,y:p.y,p:0,got:p.paid?Object.fromEntries(GOODS.map(q=>[q,cost(p.k,q)])):{}}))
     Object.assign(g.stats,{metal:g.stats.metal||0,hauled:0});if(g.goal>=3)g.goal=g.won?GOALS.length:g.goal+1
   }
-  g.agent.ix=g.agent.iy=0;g.agent.aim=undefined
+  g.agent.ix=g.agent.iy=0;g.agent.order??=null;g.agent.harvest??=false;delete g.agent.aim;delete g.agent.spot
   index(g)
   // Older worlds keep their paving, and their buildings gain pads
   if(!g.roads){

@@ -45,7 +45,12 @@
   #info strong{font-size:16px}#info p{margin:0;grid-column:1/-1;color:var(--dim)}#info em{font-style:normal;font-weight:600}
   #info .cost{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}#info .bad{color:var(--bad)}
   #info button{grid-column:1/-1;justify-self:start;min-height:44px;color:var(--hot);font-weight:600}
-  #hold{width:max-content;margin:0 auto 7px;padding:6px 12px 8px;font-size:13px;text-transform:none}#hold i{margin-top:5px}#hold.full{color:var(--hot)}
+  #rig{display:flex;justify-content:center;align-items:stretch;gap:5px;margin:0 var(--r) 7px var(--l)}
+  #rig button{min-height:46px;padding:0 14px;border-radius:8px;background:var(--panel);font-weight:600;display:flex;align-items:center;gap:8px}#rig svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #rig [aria-pressed=true]{background:var(--hot);color:#2a1408}
+  .do{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#info .do button{min-height:44px;padding:0 13px;border-radius:8px;border:1px solid var(--hot);color:var(--hot)}
+  .take{align-items:center;flex-wrap:nowrap}.take span{color:var(--dim)}#info .take button{padding:0 9px;flex:0 1 auto;border-color:var(--line);color:var(--ink)}
+  #hold{min-width:104px;padding:6px 12px 8px;font-size:13px;text-transform:none}#hold i{margin-top:5px}#hold.full{color:var(--hot)}
   #bar,#tray{display:flex;justify-content:center;gap:5px;padding:0 var(--r) 0 var(--l)}
   #bar button,#tray button{flex:1 1 0;min-width:0;max-width:92px;background:var(--panel);border-radius:8px;font-size:12px;font-weight:600;text-align:center;position:relative;padding:2px 2px 6px;pointer-events:auto;line-height:1.2}
   #bar span,#tray span{display:block;overflow:hidden;white-space:nowrap}
@@ -98,7 +103,7 @@
 </section>
 <div class="hud panel" id="paused" hidden>Paused. Keep planning.</div>
 <div class="hud" id="toast" role="status"></div>
-<section class="hud" id="dock"><div class="panel" id="hold" hidden><span></span><i></i></div><div class="panel" id="info" hidden></div><div id="tray" hidden></div><div id="bar"></div></section>
+<section class="hud" id="dock"><div id="rig"><button id="harvest" aria-pressed="false" title="Harvest (E)"><svg viewBox="0 0 24 24"><path d="M4 20 13 11M11 5l8 8M9 7c3-4 8-4 11-3-1 4-1 8-4 11"/></svg><span>Harvest</span></button><div class="panel" id="hold"><span></span><i></i></div><button id="tip" title="Tip out the sand (T)" hidden>Tip out</button></div><div class="panel" id="info" hidden></div><div id="tray" hidden></div><div id="bar"></div></section>
 <dialog id="card"></dialog>
 <script type="module">
   try { await import('./game.mjs') }

@@ -1,4 +1,4 @@
-import {create,step,save,load,plan,erase,survey,draw,connect,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,GROUPS,GOALS,TECHS,GOODS,HOLD,ROVER,DUNE,learn,task,ground,cargo,runoff,count,clamp} from './sim.mjs'
+import {create,step,lacks,save,load,plan,erase,survey,draw,connect,order,tip,sandOver,planTiles,why,afford,unlocked,caps,phase,mid,id,HZ,KINDS,GROUPS,GOALS,TECHS,GOODS,HOLD,ROVER,DUNE,learn,task,ground,cargo,runoff,count,clamp} from './sim.mjs'
 import {createView,YAW} from './view.mjs'
 
 const $=s=>document.querySelector(s),{sin,cos,PI,floor,round,hypot,max,min,abs}=Math
@@ -80,6 +80,16 @@ function bar(){
 function openGroup(n){ui.group=ui.group===n?null:n;ui.picked=null;if(ui.group)for(const k of GROUPS[n].kinds)if(unlocked(g).includes(k))seen.add(k)}
 let infoSig=''
 const LEGEND={water:' <em>Blue ground is wet. Each line is 10%.</em>',shelter:' <em>Green ground is sheltered from the coming storm.</em>'}
+// What the rover can be told to do with a building
+function deeds(b){
+  const h=g.agent.hold,free=ROVER-cargo(h),out=[],take=[],making=['kiln','smelter','sifter','habitat'].includes(b.k),eats=q=>b.k==='kiln'&&q==='sand'||b.k==='smelter'&&q==='scrap'
+  if(sandOver(g,{x:b.x,y:b.y,size:KINDS[b.k].size})>.12&&b.k!=='fence')out.push('<button data-do="clear">Dig out</button>')
+  if(HOLD[b.k]&&b.k!=='fence'){
+    if(GOODS.some(q=>h[q]>=.5&&HOLD[b.k][q]&&(!making||eats(q))))out.push('<button data-do="drop">Unload here</button>')
+    if(free>=1)for(const q of GOODS)if((b.store[q]||0)>=1&&!eats(q))take.push(`<button data-do="load:${q}">${q[0].toUpperCase()+q.slice(1)}</button>`)
+  }
+  return (out.length?`<div class="do">${out.join('')}</div>`:'')+(take.length?`<div class="do take"><span>Take</span>${take.join('')}</div>`:'')
+}
 const goodsText=b=>GOODS.filter(q=>(b.store?.[q]||0)>=1).map(q=>`${floor(b.store[q])} ${q}`).join(', ')
 function info(){
   const e=$('#info');let html=''
@@ -89,13 +99,18 @@ function info(){
     html=`<strong>${k.name}</strong><span class="cost${afford(g,ui.tool)?'':' bad'}">${way&&!bad?`${way.length} tiles, ${way.sand} sand`:costText(ui.tool)}</span><p>${bad?`<em class="bad">${bad}.</em> `:''}${ui.tool==='moon'&&ui.hover&&!bad?`<em>Catches ${round(runoff(g,...ui.hover)*100)}% here.</em> `:''}${k.text}${LEGEND[groupOf(ui.tool)]||''}</p>`
   } else if(ui.picked){
     const b=ui.picked,k=KINDS[b.k]
-    if(!g.byId.has(b.id))ui.picked=null
+    if(b.got){
+      const on=g.agent.order?.p===b.id,short=GOODS.map(q=>[q,lacks(b,q)]).filter(([,n])=>n>.5).map(([q,n])=>`${Math.ceil(n)} ${q}`).join(', ')
+      if(!g.plans.includes(b))ui.picked=null
+      else html=`<strong>${k.name}, planned</strong><span class="cost">${short?'':'Ready to build'}</span><p>${short?`<em>Waiting for ${short}.</em> `:''}${on?'The rover is on it. Move to call it off.':'Carriers will see to it.'}</p><div class="do">${on?'':'<button data-do="build">Build this now</button>'}<button data-do="cancel">Cancel plan</button></div>`
+    }
+    else if(!g.byId.has(b.id))ui.picked=null
     else {
       const does=b.k==='turbine'||b.k==='solar'?`Making ${(b.run||0).toFixed(1)} power`:b.k==='habitat'?`${floor(b.folk)} of 4 people`:b.k==='battery'?`${round(g.res.power)} of ${caps(g).power} power stored`:b.k==='drill'?`${b.back?'Storing surplus. ':''}Ground ${round((b.wet||0)*100)}% full`:b.k==='moon'?`${round(b.pool*100)}% full`:b.k==='fence'?(b.lvl>=DUNE?'Finished dune':`Raised ${b.lvl} of ${DUNE}`):b.k==='sifter'?`${((b.rate||0)*60).toFixed(1)} scrap a minute`:b.k==='study'?`${((b.rate||0)*60).toFixed(1)} ideas a minute, ${b.pupils||0} people`:b.k==='core'?`Making ${g.flow.made.toFixed(1)}, using ${g.flow.used.toFixed(1)} power`:b.run>.05?'Working':''
       const near=b.k==='moon'?round(ground(g,b,8)*100):0
       const extra=b.k==='moon'?`<em>Ground within 8 tiles: ${near}%${b.was!==undefined?`, was ${round(b.was*100)}% when dug`:''}.</em> `:HOLD[b.k]&&b.k!=='fence'?`<em>${goodsText(b)?'Holds '+goodsText(b):'Empty'}.</em> `:''
       const team=b.k==='core'||b.k==='yard'||b.k==='habitat'?g.hands.filter(w=>w.home===b.id):[],crew=team.length?`<em>${team.filter(w=>w.job&&w.job!=='home').length} of ${team.length} at work.</em> `:''
-      html=`<strong>${k.name}</strong><span class="cost">${does}</span><p>${extra}${crew}${b.note?`<em class="bad">${b.note}.</em> `:''}${k.text}</p>`
+      html=`<strong>${k.name}</strong><span class="cost">${does}</span><p>${extra}${crew}${b.note?`<em class="bad">${b.note}.</em> `:''}${narrow()&&HOLD[b.k]?'':k.text}</p>${deeds(b)}`
     }
   }
   if(html!==infoSig){infoSig=html;e.innerHTML=html;e.hidden=!html}
@@ -118,8 +133,9 @@ function hud(){
   chips.water.classList.toggle('low',r.water<2&&g.goal>3)
   put(chips.folk.lastChild,String(g.people));put(chips.green.lastChild,String(g.greens))
   chips.folk.hidden=g.goal<5;chips.straw.hidden=g.goal<6||fold;chips.ideas.hidden=g.goal<6;chips.green.hidden=chips.ground.hidden=g.goal<4;chips.scrap.hidden||=g.goal<2
-  const ld=cargo(g.agent.hold),h=$('#hold');h.hidden=ld<.5
-  if(ld>=.5){put(h.firstChild,`Hold ${round(ld)} of ${ROVER}: ${GOODS.filter(q=>g.agent.hold[q]>=.5).map(q=>q).join(', ')}`);h.classList.toggle('full',ld>=ROVER-.1);h.lastChild.style.setProperty('--p',ld/ROVER)}
+  const ld=cargo(g.agent.hold),h=$('#hold'),names=GOODS.filter(q=>g.agent.hold[q]>=.5)
+  put(h.firstChild,names.length>1?names.map(q=>`${round(g.agent.hold[q])} ${q}`).join(', '):`${round(ld)} of ${ROVER}${names.length?' '+names[0]:''}`);h.classList.toggle('full',ld>=ROVER-.1);h.lastChild.style.setProperty('--p',ld/ROVER)
+  $('#tip').hidden=!(g.agent.hold.sand>=.5);$('#harvest').setAttribute('aria-pressed',!!g.agent.harvest);put($('#harvest span'),g.agent.harvest?'Harvesting':'Harvest')
   const job=task(g),e=$('#task');e.hidden=!job;if(job){const [a,b]=job.now(g);put(e,`Try it: ${job.task} (${min(b,floor(a))}/${b})`)}
   $('#water').setAttribute('aria-pressed',ui.map==='water');$('#water').hidden=g.goal<4
   const q=GOALS[g.goal]
@@ -159,6 +175,17 @@ function markers(){
 // ───────────── Input ─────────────
 const held=new Set(),stick={on:false,x:0,y:0,px:0,py:0}
 const narrow=()=>innerWidth<700||innerHeight<520
+function harvest(){const a=g.agent;a.harvest=!a.harvest;a.order=null;blip(a.harvest?330:260,a.harvest?520:180,.1);if(a.harvest&&cargo(a.hold)>=ROVER-.1)toast('The hold is full. Unload beside a store or kiln, or tip it out',3);hud()}
+function tipOut(){const m=tip(g);if(m)toast(m,2);else blip(220,90,.25);hud()}
+function act(what){
+  const b=ui.picked;if(!b)return
+  if(what==='cancel'){const i=planTiles(b)[0];erase(g,i%96,floor(i/96));ui.picked=null}
+  else if(what==='build')order(g,{t:'build',p:b.id})
+  else if(what==='clear')order(g,{t:'clear',x:b.x,y:b.y,size:KINDS[b.k].size})
+  else if(what==='drop')order(g,{t:'drop',b:b.id})
+  else order(g,{t:'load',b:b.id,q:what.slice(5),n:40})
+  blip(420,620,.08);infoSig='';info()
+}
 function choose(k){
   ui.sketch=null
   ui.tool=ui.tool===k?null:k;ui.picked=null;ui.hover=null
@@ -167,7 +194,7 @@ function choose(k){
 const setPause=v=>{ui.paused=v;if(!v)view.pan=[0,0]}
 const PAINT=['wall','plant','fence','straw','erase']
 const tileAt=e=>{
-  const p=view.pick(e.clientX,e.clientY-(e.pointerType==='touch'&&!PAINT.includes(ui.tool)?34:0));if(!p)return null
+  const p=view.pick(e.clientX,e.clientY-(e.pointerType==='touch'&&ui.tool&&!PAINT.includes(ui.tool)?34:0));if(!p)return null
   const o=ui.tool&&ui.tool!=='erase'?(KINDS[ui.tool].size-1)/2:0
   return [round(p[0]-o),round(p[1]-o)]
 }
@@ -221,9 +248,17 @@ function lift(e){
   if(e.type!=='pointerup')return
   if(ui.tool){if(!PAINT.includes(ui.tool))apply(tileAt(e));if(e.pointerType==='touch')ui.hover=null}
   else if(!p.moved){
-    const t=tileAt(e),o=t&&g.occ[id(...t)];ui.picked=o>0?g.byId.get(o):null
-    if(o===-2){const w=g.wrecks.find(w=>w.x===t[0]&&w.y===t[1]);if(w)toast(`Wreck: ${Math.ceil(w.metal)} metal. Stop beside it to salvage.`)}
-    if(o===-3)toast(g.cisterns.some(c=>c.on&&hypot(c.x-t[0],c.y-t[1])<2)?'This cistern is awake.':'Old Cistern: link it to the network, then clear its sand.')
+    const t=tileAt(e),i=t&&id(...t),hit=view.touch(g,e.clientX,e.clientY),plan=hit?.got?hit:!hit&&t&&g.plans.findLast(p=>planTiles(p).includes(i)),wreck=hit?.full&&hit
+    ui.picked=hit&&!hit.full?hit:plan||null
+    // Touching a plan, a wreck or nearby sand is an order to get on with it
+    if(plan){order(g,{t:'build',p:plan.id});blip(420,620,.08)}
+    else if(wreck){order(g,{t:'cut',x:wreck.x,y:wreck.y});blip(420,620,.08);toast(`Salvaging: ${Math.ceil(wreck.metal)} scrap here`,2)}
+    else if(!hit&&t&&g.occ[i]===-3){
+      const c=g.cisterns.find(c=>Math.max(abs(c.x-t[0]),abs(c.y-t[1]))<2)
+      toast(c.on?'This cistern is awake.':'Old Cistern: link it with a road or relay, and keep its sand clear.')
+      if(sandOver(g,{x:c.x-1,y:c.y-1,size:3})>.1)order(g,{t:'clear',x:c.x-1,y:c.y-1,size:3})
+    }
+    else if(!hit&&t&&!g.occ[i]&&hypot(t[0]-g.agent.x,t[1]-g.agent.y)<5.5&&g.sand[i]>.1&&!g.paved[i]&&g.green[i]<.1){order(g,{t:'dig',x:t[0],y:t[1]});blip(300,420,.08)}
   }
 }
 canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift)
@@ -239,6 +274,10 @@ $('#bar').addEventListener('click',e=>{
 $('#tray').addEventListener('click',e=>{const b=e.target.closest('button');if(b){wake();choose(b.dataset.k);bar();info()}})
 $('#res').onclick=()=>{ui.more=!ui.more;hud()}
 $('#water').onclick=()=>{ui.map=ui.map?null:'water';if(ui.map)toast('Blue ground is wet. Each line is 10%.',3);hud()}
+$('#harvest').onclick=()=>{wake();harvest()}
+$('#tip').onclick=()=>{wake();tipOut()}
+// Cards refresh while open, so act on the press rather than waiting for a click
+$('#info').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-do]');if(b){e.preventDefault();wake();act(b.dataset.do)}})
 $('#pause').onclick=()=>{wake();setPause(!ui.paused)}
 $('#speed').onclick=()=>{ui.speed=ui.speed>1?1:3}
 $('#zoom').onclick=()=>{view.zoom=view.zoom>1.3?.7:view.zoom>.9?1.5:1}
@@ -250,6 +289,8 @@ addEventListener('keydown',e=>{
   if(MOVES[e.code]){held.add(e.code);e.preventDefault();return}
   if(e.repeat)return
   if(e.code==='Space'||e.code==='KeyP'){e.preventDefault();setPause(!ui.paused)}
+  else if(e.code==='KeyE')harvest()
+  else if(e.code==='KeyT')tipOut()
   else if(e.code==='KeyF')$('#speed').click()
   else if(e.code==='KeyL'){if(count(g,'study'))lessons()}
   else if(e.code==='KeyZ')$('#zoom').click()
@@ -283,14 +324,14 @@ function open(html,on){
 }
 const close=()=>{card.close();ui.title=false;setPause(resume)}
 card.addEventListener('cancel',e=>{e.preventDefault();wake();close()})
-const HOW=`<dl><dt>Move</dt><dd>WASD, or drag anywhere</dd><dt>Dig</dt><dd>Stop. The rover scoops sand, clears buildings and cuts up wrecks beside it</dd>
-  <dt>Carry</dt><dd>The hold takes 40. Stop beside a depot, kiln or store to unload</dd>
-  <dt>Build</dt><dd>Pick a group, then a structure, then tap the ground. Drag for walls. Draw roads freehand</dd><dt>Pause</dt><dd>Space. Plan as long as you like</dd></dl>`
+const HOW=`<dl><dt>Move</dt><dd>WASD, or drag anywhere</dd><dt>Harvest</dt><dd>Switch it on (E) to gather sand, scrap and drifts around you. Or tap one spot or wreck</dd>
+  <dt>Carry</dt><dd>The hold takes 40. Sand and scrap unload beside a depot, kiln or store. Tip sand out anywhere (T)</dd>
+  <dt>Build</dt><dd>Pick a group, then a structure, then tap the ground. Drag for walls. Draw roads freehand. The rover builds what is in reach. Tap a plan to send it there</dd><dt>Pause</dt><dd>Space. Plan as long as you like</dd></dl>`
 function title(){
   open(`<h1>N<b>!</b>ore</h1><p>One patch of solid ground is left. The desert means no harm, and it never stops.</p>
     <p>Fire its sand into brick. Take power from its storms. Plant until the roots hold.</p>${HOW}
     <div class="acts"><button class="go" data-a="go">${resumed?'Continue':'Begin'}</button>${resumed?'<button data-a="new">Start over</button>':''}<a href="../">All experiments</a></div>`,
-    a=>{wake();if(a==='new')again();else {close();if(!resumed)toast('Stop beside sand to scoop it',5)}})
+    a=>{wake();if(a==='new')again();else {close();if(!resumed)toast('Drive to a dune and switch on Harvest',5)}})
 }
 function menu(){
   open(`<h2>N!ore</h2><p>${g.greens} green tiles, ${g.people} people, ${g.stats.storms} storms weathered. Progress saves on this device.</p>${HOW}
@@ -317,7 +358,7 @@ function lessons(){
 }
 function again(){
   open('<h2>Start over?</h2><p>The desert takes back this world, and its save is erased.</p><div class="acts"><button class="go" data-a="yes">Start over</button><button data-a="no">Keep this world</button></div>',
-    a=>{if(a==='yes'){store.del(KEY);g=create(1+floor(Math.random()*1e6));resumed=false;ui.tool=ui.picked=ui.hover=ui.group=ui.map=null;seen.clear();shown=trayShown='';wetness.length=0;resume=false;view.reset();expose();close();toast('Stop beside sand to scoop it',5)}else close()})
+    a=>{if(a==='yes'){store.del(KEY);g=create(1+floor(Math.random()*1e6));resumed=false;ui.tool=ui.picked=ui.hover=ui.group=ui.map=null;seen.clear();shown=trayShown='';wetness.length=0;resume=false;view.reset();expose();close();toast('Drive to a dune and switch on Harvest',5)}else close()})
 }
 function won(){
   chord(262,330,392,523,659)

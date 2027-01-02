@@ -25,7 +25,7 @@ const gust=(g,polls)=>{for(let i=0;i<polls*S.N;i++)S.blow(g,Math.floor(S.rnd(g)*
 
 test('sand is conserved through calm, storm, digging and planting',()=>{
   const g=S.create(5),before=S.mass(g)
-  raise(g,'irrigator',50,54);run(g,200)
+  raise(g,'irrigator',50,54);g.agent.harvest=true;run(g,200)
   assert.ok(g.stats.storms>=1||g.storm.hit);assert.ok(g.stats.scooped>5)
   assert.ok(Math.abs(S.mass(g)-before)<.5,`${before} became ${S.mass(g)}`)
   assert.ok(g.sand.every(v=>v>=0))
@@ -86,7 +86,7 @@ test('the agent can always leave ground that closed around it',()=>{
 test('autopilot finds its way around slim structures to a distant plan',()=>{
   const g=S.create(4);for(const y of [44,46,48,50,52])g.buildings.push({id:g.next++,k:'turbine',x:42,y})
   S.index(g);S.link(g);give(g);Object.assign(g.agent,{x:40.6,y:48})
-  S.plan(g,'habitat',51,55);run(g,45)
+  S.plan(g,'habitat',51,55);S.order(g,{t:'build',p:g.plans.at(-1).id});run(g,45)
   assert.ok(g.buildings.some(b=>b.k==='habitat'))
 })
 // Structures placed directly, for controlled comparisons
@@ -169,14 +169,42 @@ test('roads get goods there faster',()=>{
     for(let n=0;n<90;n++){g.buildings[0].store.sand=80;g.agent.idle=0;g.res.power=40;run(g,1)}return g.stats.hauled}
   const road=hauled(true),sand=hauled(false);assert.ok(road>sand*1.2,`${road} against ${sand}`)
 })
-test('the rover fills its hold, unloads at a store, then goes back to digging',()=>{
-  const g=S.create(4);g.storm.at=1e9;Object.assign(g.agent,{x:48,y:55});g.hands=[]
-  let full=false,back=false
-  for(let n=0;n<450;n++){
-    run(g,.1);const c=S.cargo(g.agent.hold),stored=g.buildings[0].store.sand||0
-    assert.ok(c<=S.ROVER+.01);full||=c>39;back||=stored>30&&g.agent.act?.s==='dig'
+test('left alone, the rover stays put and gathers nothing',()=>{
+  const g=S.create(4);g.storm.at=1e9;Object.assign(g.agent,{x:48,y:56});give(g)
+  S.plan(g,'battery',60,40);S.plan(g,'kiln',36,44);run(g,40)
+  assert.ok(Math.hypot(g.agent.x-48,g.agent.y-56)<.01);assert.equal(S.cargo(g.agent.hold),0);assert.equal(g.stats.scooped,0)
+})
+test('harvest gathers while switched on, moving or not, and stops when switched off',()=>{
+  const g=S.create(4);g.storm.at=1e9;g.hands=[];Object.assign(g.agent,{x:48,y:57,harvest:true,ix:.3});run(g,2)
+  const n=S.cargo(g.agent.hold);assert.ok(n>5);g.agent.ix=0;run(g,8);assert.ok(Math.abs(S.cargo(g.agent.hold)-S.ROVER)<.1)
+  const x=g.agent.x;run(g,10);assert.equal(g.agent.x,x)
+  g.agent.hold={};g.agent.harvest=false;run(g,3);assert.equal(S.cargo(g.agent.hold),0)
+})
+test('tipping out returns the sand to the ground, and switches harvest off',()=>{
+  const g=S.create(4);g.storm.at=1e9;Object.assign(g.agent,{x:48,y:60,harvest:true});run(g,7)
+  const before=S.mass(g),held=g.agent.hold.sand;assert.ok(held>30);assert.equal(S.tip(g),'')
+  assert.equal(g.agent.hold.sand,0);assert.equal(g.agent.harvest,false);assert.ok(Math.abs(S.mass(g)-before)<.01);run(g,2);assert.equal(S.cargo(g.agent.hold),0)
+})
+test('an ordered plan is fetched for and built; touching the stick calls it off',()=>{
+  const g=S.create(4);g.storm.at=1e9;g.hands=[];give(g);const [x0,y0]=[[60,42],[59,44],[58,52],[57,45]].find(([x,y])=>S.plan(g,'battery',x,y));const id=g.plans[0].id
+  Object.assign(g.agent,{x:x0-8,y:y0+3});S.order(g,{t:'build',p:id});g.hands=[]
+  run(g,.5);g.agent.ix=1;run(g,.1);g.agent.ix=0;assert.equal(g.agent.order,null)
+  S.order(g,{t:'build',p:id});for(let n=0;n<40&&g.plans.length;n++){g.hands=[];run(g,1)}
+  assert.ok(g.buildings.some(b=>b.k==='battery'));assert.equal(g.agent.order,null)
+  const x=g.agent.x;run(g,5);assert.ok(Math.abs(g.agent.x-x)<.01)
+})
+test('a building raised on top of the rover lets it out every way',()=>{
+  for(const [ix,iy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const g=S.create(4);put(g,'condenser',49,54);Object.assign(g.agent,{x:48.84,y:54.16,ix,iy});run(g,1)
+    assert.ok(Math.hypot(g.agent.x-48.84,g.agent.y-54.16)>1,`${ix},${iy}`)
   }
-  assert.ok(full);assert.ok(back);assert.ok(g.buildings[0].store.sand>60)
+})
+test('goods are taken and unloaded where the player says, and stay aboard in between',()=>{
+  const g=S.create(4);g.storm.at=1e9;give(g);g.hands=[];const y=put(g,'yard',56,47);g.hands=[]
+  S.order(g,{t:'load',b:g.buildings[0].id,q:'sand',n:30});for(let n=0;n<8;n++){run(g,1);g.hands=[]}
+  assert.ok(Math.abs(g.agent.hold.sand-30)<.1,`${g.agent.hold.sand}`)
+  S.order(g,{t:'drop',b:y.id});for(let n=0;n<12;n++){run(g,1);g.hands=[]}
+  assert.ok(S.cargo(g.agent.hold)<.1);assert.ok(y.store.sand>=29)
 })
 test('scrap becomes metal only through a smelter',()=>{
   const g=S.create(4);g.storm.at=1e9;stock(g,{scrap:30});g.agent.x=20;for(let n=0;n<30;n++){g.agent.idle=0;run(g,1)}
@@ -214,10 +242,15 @@ test('a scripted settler turns sand into a garden and brings someone home',()=>{
     if(!g.plans.length&&order.length&&S.unlocked(g).includes(order[0][0])){
       const [k,x,y]=order[0];S.plan(g,k,x,y)?order.shift():order[0][1]++
     }
-    // The rover runs itself between jobs. Only fresh wrecks need a driver.
-    const a=g.agent,need=g.res.metal+g.res.scrap<14&&S.cargo(a.hold)<20,t=need&&g.wrecks.map(w=>[w.x,w.y,Math.hypot(w.x-a.x,w.y-a.y)]).sort((m,n)=>m[2]-n[2])[0]
-    const w=t&&t[2]>2.1&&S.route(g,a.x,a.y,t[0],t[1],1.6)
-    if(w){const d=Math.hypot(w[0]-a.x,w[1]-a.y)||1;a.ix=(w[0]-a.x)/d;a.iy=(w[1]-a.y)/d}else a.ix=a.iy=0
+    // The player gives orders: salvage when metal is short, gather sand early, otherwise build
+    const a=g.agent
+    if(!a.order){
+      const p=g.plans.find(p=>p.k!=='road'),w=g.wrecks.map(w=>[w,Math.hypot(w.x-a.x,w.y-a.y)]).sort((m,n)=>m[1]-n[1])[0]
+      if(S.cargo(a.hold)>30)S.order(g,{t:'drop',b:(a.hold.sand>5&&g.buildings.find(b=>b.k==='kiln')||g.buildings[0]).id})
+      else if(g.res.metal+g.res.scrap<14&&w)S.order(g,{t:'cut',x:w[0].x,y:w[0].y})
+      else if(p&&S.afford(g,p.k))S.order(g,{t:'build',p:p.id})
+      else if(g.goal<3){let b=null,bd=99;for(let y=38;y<60;y++)for(let x=38;x<60;x++){const i=S.id(x,y),d=Math.hypot(x-a.x,y-a.y);if(g.sand[i]>1&&!g.occ[i]&&!g.paved[i]&&d<bd){bd=d;b=[x,y]}}if(b)S.order(g,{t:'dig',x:b[0],y:b[1]})}
+    }
     run(g,1/4)
   }
   assert.ok(g.greens>=20,`${g.greens} green`);assert.ok(g.people>=1,`goal ${g.goal}, ${JSON.stringify(g.res)}`)

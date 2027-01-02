@@ -266,6 +266,19 @@ export function createView(canvas){
     }
     mesh.geometry.dispose();mesh.geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(v,3));mesh.geometry.setIndex(ix)
   }
+  // What was touched, judged by what is drawn rather than the ground behind it
+  function touch(g,px,py){
+    let best=null,score=1
+    const test=(o,x,y,size,tall)=>{
+      const [ax,ay]=screen(x,y,.1),[bx]=screen(x+cos(YAW)*.5,y-sin(YAW)*.5,.1),tile=abs(bx-ax)*2,reach=max(20,tile*size*.62)
+      const [,ty]=screen(x,y,tall),yy=clamp(py,min(ay,ty),max(ay,ty)),d=hypot(px-ax,py-yy)/reach
+      if(d<score){score=d;best=o}
+    }
+    for(const b of g.buildings){const [x,y]=mid(b);test(b,x,y,KINDS[b.k].size,(mast[b.k]||1)*.8)}
+    for(const p of g.plans)if(p.k!=='road'){const [x,y]=mid(p);test(p,x,y,KINDS[p.k].size,(mast[p.k]||1)*.8)}
+    for(const w of g.wrecks)test(w,w.x,w.y,1.3,.6)
+    return best
+  }
   let shadeMap=null,shadeAge=0,mix=0,heaps=0
   let first=true,rev=-1,flora=0,spin=0,roll=0,last=null,trail=[],push=0,flash=0
   const mast={core:3.2,turbine:2.3,relay:2,condenser:1.5,drill:2.2,habitat:1.2,kiln:1.8,depot:1.7,battery:.9,irrigator:.5,solar:.4,cistern:1.2,study:1.4,sifter:1.3,smelter:2.2,yard:1.6}
@@ -297,19 +310,34 @@ export function createView(canvas){
     }
     every([tufts,bushes,trees])
   }
-  // What a building holds is stacked at its foot, so shortage and surplus can be seen
-  const UNITS={brick:8,metal:6,scrap:6,straw:5}
+  // Every store has a place for each good, on the building itself: x, height, z, columns, rows, scale, most pieces
+  const arc=(deg,...rest)=>[1.5*cos(deg*PI/180),.2,1.5*sin(deg*PI/180),...rest]
+  const SLOT={
+    core:{brick:arc(14,2,2,1.15,24),metal:arc(66,2,2,1.05,20),straw:arc(114,2,1,1.25,10),scrap:arc(166,2,2,1.15,12),sand:arc(212,.62)},
+    yard:{brick:[-.46,.2,.46,3,3,1.2,45],metal:[.48,.2,.46,3,3,1.15,36],sand:[-.62,.2,-.45,.66],scrap:[.02,.2,-.45,2,3,1.2,18],straw:[.63,.2,-.45,2,3,1.25,18]},
+    depot:{sand:[-.46,.22,-.5,.98],scrap:[.46,.22,-.5,3,3,1.25,27]},
+    kiln:{brick:[.63,.36,.42,2,4,1.05,24],sand:[-.64,.22,.68,.52]},
+    smelter:{metal:[.6,.43,.3,2,4,.95,16],scrap:[-.64,.22,.7,2,2,1,12]},
+    sifter:{scrap:[.36,.1,.34,2,2,.95,12]},
+    habitat:{straw:[.72,.14,.78,2,1,1.15,8]},
+    fence:{sand:[0,-.05,.05,.95]},
+  }
   function stacks(g){
     for(const q of GOODS)piles[q].begin()
     for(const b of g.buildings){
-      if(!b.store||b.k==='fence')continue
-      const list=GOODS.filter(q=>(b.store[q]||0)>=1),[x,y]=mid(b),e=KINDS[b.k].size/2+.34,h=floorAt(g,b)
-      list.forEach((q,n)=>{
-        const side=n>2,px=x+(side?e:(n-1)*.72),py=y+(side?(n-3)*.7-.3:e),n0=b.store[q],base=Math.max(h,g.paved[id(round(px),round(py))]?h:ground(px,py))
-        if(q==='sand'){piles.sand.put(px,base-.03,py,.4+.75*Math.sqrt(min(1,n0/100)),b.id);return}
-        const count=min(18,Math.ceil(n0/UNITS[q]))
-        for(let k=0;k<count;k++){const layer=floor(k/6),c=k%6;piles[q].put(px+(c%2-.5)*.32,base+layer*.125,py+(floor(c/2)-1)*.2,1.32,layer%2*.08+(q==='scrap'?k:0))}
-      })
+      const slots=b.store&&SLOT[b.k];if(!slots)continue
+      const [x,y]=mid(b),h=floorAt(g,b)
+      for(const q in slots){
+        const n=b.store[q]||0,most=HOLD[b.k][q];if(n<.5)continue
+        const [sx,sh,sz,...o]=slots[q]
+        if(q==='sand'){piles.sand.put(x+sx,h+sh-.02,y+sz,o[0]*(.35+.65*Math.sqrt(min(1,n/most))),b.id);continue}
+        // Pieces fill the floor first, then climb, each layer laid a little askew
+        const [cols,rows,size,top]=o,count=Math.max(1,Math.ceil(min(1,n/most)*top)),dx=q==='straw'?.21:.25,dz=q==='straw'?.27:q==='scrap'?.22:.155
+        for(let k=0;k<count;k++){
+          const c=k%(cols*rows),layer=floor(k/(cols*rows))
+          piles[q].put(x+sx+(c%cols-(cols-1)/2)*dx*size,h+sh+layer*(q==='straw'?.17:q==='scrap'?.12:.102)*size,y+sz+(floor(c/cols)-(rows-1)/2)*dz*size,size,(layer%2?.07:-.04)+(q==='scrap'?k*1.7:0))
+        }
+      }
     }
     for(const q of GOODS)piles[q].end()
   }
@@ -468,7 +496,9 @@ export function createView(canvas){
       scene.add(cursor)
       const r=RADIUS[ui.tool]
       if(r){area.visible=true;circle(area,x+c,y+c,r)}
-    } else if(ui.picked){
+    } else if(a.order&&a.order.x!==undefined){
+      const z=a.order.size||1,c=(z-1)/2;area.visible=true;circle(area,a.order.x+c,a.order.y+c,z/2+.5+.06*sin(real*0+performance.now()/180))
+    } else if(ui.picked&&!ui.picked.got){
       const r=RADIUS[ui.picked.k]||KINDS[ui.picked.k].size*.8,[x,y]=mid(ui.picked)
       area.visible=true;circle(area,x,y,r)
     }
@@ -497,7 +527,7 @@ export function createView(canvas){
     resize()
     return out
   }
-  const api={pan:[0,0],draw,resize,pick,screen,icons,ground,herd,reset(){first=true},cam,renderer,
+  const api={pan:[0,0],draw,resize,pick,screen,icons,ground,touch,herd,reset(){first=true},cam,renderer,
     get zoom(){return zoom},set zoom(z){zoom=clamp(z,.55,1.7)}}
   return api
 }

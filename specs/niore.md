@@ -13,7 +13,8 @@ Wind never stops. Calm creeps, forecast storms surge.
 - **Make:** kilns fire sand into brick. Smelters melt scrap from wrecks and
   sifters into metal. Both need power, and someone to supply and empty them.
 - **Move:** sand, brick, scrap, metal and straw exist in a place: a building, a
-  carrier's arms, a building site or the rover's hold of 40. Two slow porters
+  carrier's arms, a building site or the rover's hold. Each building shows its
+  goods in bins, bays and trays on its own structure. Two slow porters
   live at the Hearth and one at each storehouse; everyone in a habitat carries
   too. They pick their own work. Water, power and ideas use the network.
 - **Pave:** working buildings lay a rounded stone pad and ask for a road to the
@@ -38,9 +39,15 @@ Wind never stops. Calm creeps, forecast storms surge.
 
 ## Controls
 - Move: WASD/arrows, or drag anywhere (floating one-thumb stick).
-- Stand still to scoop sand, clear structures and salvage wrecks. The rover
-  unloads beside stores and furnaces, and when idle fetches goods for the
-  nearest plan, builds it, or empties its hold and returns to digging.
+- The rover never moves by itself. It builds any supplied plan within reach and
+  passes goods from a store beside it to a site beside it.
+- Harvest (E) is a switch: gather sand, scrap and drifts around the rover, moving
+  or not, until the hold of 40 is full. It starts off.
+- Touch something to order it: a plan is fetched for and built, a wreck salvaged,
+  nearby sand dug. Building cards offer Dig out, Unload here and Take. An order
+  may drive the rover; moving the stick cancels it.
+- Loose sand and scrap unload beside a store or furnace. Goods taken on purpose
+  stay aboard. Tip out (T) leaves sand on the ground as a real heap.
 - Pick a group (Make, Move, Shelter, Water, People), then a structure, then tap
   or drag tiles. All groups fit a phone's width.
 - Tap a structure to inspect. Recycle refunds its full cost.
